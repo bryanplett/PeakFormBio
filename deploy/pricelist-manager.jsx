@@ -41,12 +41,13 @@
     tierKeys.forEach(tier => {
       (pricelists[tier]?.products || []).forEach(p => {
         if (!map.has(p.name)) {
-          map.set(p.name, { _id: _rowSeq++, name: p.name, category: p.category || 'Other', public: p.public !== false, hidden: p.hidden === true, kit5: p.kit5 ?? '', kit10: p.kit10 ?? '', wsPrice: p.wsPrice ?? '', wsHidden: p.wsHidden === true, kit5Hidden: p.kit5Hidden === true, kit10Hidden: p.kit10Hidden === true, prices: {} });
+          map.set(p.name, { _id: _rowSeq++, name: p.name, category: p.category || 'Other', public: p.public !== false, hidden: p.hidden === true, was: p.was ?? '', kit5: p.kit5 ?? '', kit10: p.kit10 ?? '', wsPrice: p.wsPrice ?? '', wsHidden: p.wsHidden === true, kit5Hidden: p.kit5Hidden === true, kit10Hidden: p.kit10Hidden === true, prices: {} });
           order.push(p.name);
         }
         const row = map.get(p.name);
         row.prices[tier] = p.price;
         if ((!row.category || row.category === 'Other') && p.category) row.category = p.category;
+        if (row.was === '' && p.was != null) row.was = p.was;
         if (row.kit5 === '' && p.kit5 != null) row.kit5 = p.kit5;
         if (row.kit10 === '' && p.kit10 != null) row.kit10 = p.kit10;
         if (p.kit5Hidden) row.kit5Hidden = true;
@@ -68,6 +69,7 @@
         const name = (row.name || '').trim();
         if (!name) return;
         out[tier].products.push({ name, price: Number(raw), category: (row.category || '').trim() || 'Other', ...(row.public === false ? { public: false } : {}), ...(row.hidden ? { hidden: true } : {}),
+          ...(row.was !== '' && row.was != null && !isNaN(Number(row.was)) && Number(row.was) > 0 ? { was: Number(row.was) } : {}),
           ...(row.kit5 !== '' && row.kit5 != null && !isNaN(Number(row.kit5)) ? { kit5: Number(row.kit5) } : {}),
           ...(row.kit10 !== '' && row.kit10 != null && !isNaN(Number(row.kit10)) ? { kit10: Number(row.kit10) } : {}),
           ...(row.kit5Hidden ? { kit5Hidden: true } : {}), ...(row.kit10Hidden ? { kit10Hidden: true } : {}),
@@ -280,7 +282,7 @@
     };
     const clearAllClient = () => { setCEdits({}); setMsg('Cleared all custom prices for this client (not saved yet — click Save to apply).'); };
 
-    const gridCols = `1fr 180px 56px 56px ${tierKeys.map(() => '100px').join(' ')} 110px 34px`;
+    const gridCols = `1fr 180px 56px 56px ${tierKeys.map(() => '100px').join(' ')} 100px 110px 34px`;
     const kitGridCols = '1fr 120px 64px 130px 140px';
     // Wholesale kit prices: blank = automatic (5 vials at 70%, 10 vials at 50% of the vial price).
     const isPeptideCat = (c) => !/accessor|supplement|program|service|lab suppl|sports nutrition|coaching/i.test(c || '');
@@ -457,6 +459,7 @@
                 padding: '0 14px 8px', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'rgba(255,255,255,0.35)' }}>
                 <span>Product</span><span>Category</span><span style={{ textAlign: 'center' }}>Site</span><span style={{ textAlign: 'center' }} title="Show in the client portal store">Store</span>
                 {tierKeys.map(t => <span key={t} style={{ textAlign: 'right' }}>{meta[t]?.name || t}</span>)}
+                <span style={{ textAlign: 'right' }} title="Price before a reduction. Fill this in and the store shows it struck through next to the new price, and coupons stop applying to that product. Leave blank for anything not on sale.">Was</span>
                 <span style={{ textAlign: 'right' }}>Stock</span>
                 <span></span>
               </div>
@@ -482,6 +485,9 @@
                             <input type="checkbox" checked={!r.hidden} onChange={e => patchRow(r._id, { hidden: !e.target.checked })} />
                           </label>
                           {tierKeys.map(t => <div key={t} style={{ justifySelf: 'end' }}>{priceField(r.prices[t], v => patchPrice(r._id, t, v), '—')}</div>)}
+                          <div style={{ justifySelf: 'end' }} title="Was this product more expensive before? Put the old price here.">
+                            {priceField(r.was, v => patchRow(r._id, { was: v }), '—')}
+                          </div>
                           <div className="pl-stock-pop" style={{ position: 'relative', justifySelf: 'end' }}>
                             {(() => {
                               const stock = inventory.get(r.name);

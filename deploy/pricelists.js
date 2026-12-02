@@ -85,6 +85,40 @@ window.getPricelistAsLabels = function(key) {
   return pl.products.map(p => `${p.name} — $${p.price}`);
 };
 
+// ─── Sale ("was") prices ─────────────────────────────────────────────────────
+// A product may carry an optional `was`: what it cost before a reduction, set
+// per product in Admin → Pricelist. When `was` is higher than the current
+// price the store shows both, and coupons skip that line — an already reduced
+// item isn't discounted twice.
+//
+// Takes a cart/store label ("Retatrutide — 10mg — $125") and returns the old
+// price as a number, or null when the product isn't reduced.
+window.getWasPriceFor = function (label, key) {
+  const text = String(label || '');
+  const m = text.match(/\$([\d,.]+)\s*$/);
+  const now = m ? parseFloat(m[1].replace(/,/g, '')) : NaN;
+  const name = text.replace(/\s*—\s*\$[\d,.]+\s*$/, '').trim().toLowerCase();
+  if (!name) return null;
+  const lists = window.PRICELISTS || {};
+  const tiers = (key && lists[key]) ? [lists[key]] : Object.keys(lists).map(k => lists[k]);
+  for (let i = 0; i < tiers.length; i++) {
+    const p = ((tiers[i] || {}).products || []).find(
+      x => x && String(x.name).trim().toLowerCase() === name);
+    if (p && p.was != null && p.was !== '') {
+      const was = Number(p.was);
+      // Only a genuine reduction counts: a stale `was` at or below the current
+      // price shows nothing and keeps coupons working.
+      if (was > 0 && (isNaN(now) || was > now)) return was;
+    }
+  }
+  return null;
+};
+
+// True when a label is on sale — used to keep coupons off reduced items.
+window.isReducedLabel = function (label, key) {
+  return window.getWasPriceFor(label, key) != null;
+};
+
 // Convenience: list of pricelist keys + names for dropdowns.
 window.getPricelistOptions = function() {
   return Object.entries(window.PRICELISTS).filter(([k]) => k !== 'telegram').map(([key, pl]) => ({
