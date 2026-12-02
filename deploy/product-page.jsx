@@ -14,7 +14,9 @@
 //   tint           category accent colour
 //   photo          image URL (optional)
 //   blurb          one-line card description (optional)
-//   options        [{ key, label, sub, price, inCart, outOfStock }]  (key = cart label)
+//   options        [{ key, label, sub, price, was, inCart, outOfStock }]  (key = cart label)
+//                  `was` is the pre-reduction price as a "$150" string, blank
+//                  when the product isn't on sale.
 //   initialKey     option key to preselect
 //   onAdd(key)     add that option to the cart
 //   onClose()      leave the page
@@ -201,8 +203,18 @@
               )}
 
               {sel && sel.price && (
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, margin: '6px 0 20px' }}>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, margin: '6px 0 20px', flexWrap: 'wrap' }}>
+                  {sel.was && (
+                    <span style={{ fontSize: 20, fontWeight: 500, color: 'rgba(255,255,255,0.4)', textDecoration: 'line-through' }}>{sel.was}</span>
+                  )}
                   <span style={{ fontSize: 32, fontWeight: 700, color: tint }}>{sel.price}</span>
+                  {sel.was && (
+                    <span style={{
+                      fontSize: 11, fontWeight: 700, letterSpacing: 0.6, textTransform: 'uppercase',
+                      color: '#7be39a', background: 'rgba(123,227,154,0.14)', border: '1px solid rgba(123,227,154,0.35)',
+                      borderRadius: 980, padding: '3px 10px', alignSelf: 'center',
+                    }}>Price reduced</span>
+                  )}
                   {sel.label && <span style={{ fontSize: 15, color: 'rgba(255,255,255,0.5)' }}>/ {sel.label}{sel.sub ? ` · ${sel.sub}` : ''}</span>}
                 </div>
               )}
@@ -217,7 +229,12 @@
                         <button key={o.key} type="button" className="pp-chip" onClick={() => setSelKey(o.key)}
                           style={{ background: on ? tint + '22' : 'rgba(255,255,255,0.04)', color: on ? '#fff' : 'rgba(255,255,255,0.8)', border: `1px solid ${on ? tint : 'rgba(255,255,255,0.12)'}`, opacity: o.outOfStock ? 0.5 : 1 }}>
                           <span>{o.label || '—'}{o.sub ? <span style={{ fontWeight: 500, color: 'rgba(255,255,255,0.55)' }}> · {o.sub}</span> : null}</span>
-                          {o.price && <span style={{ fontSize: 12.5, color: tint }}>{o.price}{o.outOfStock ? ' · sold out' : ''}</span>}
+                          {o.price && (
+                            <span style={{ fontSize: 12.5, color: tint }}>
+                              {o.was && <span style={{ color: 'rgba(255,255,255,0.35)', textDecoration: 'line-through', marginRight: 4 }}>{o.was}</span>}
+                              {o.price}{o.outOfStock ? ' · sold out' : ''}
+                            </span>
+                          )}
                           {o.inCart && <span style={{ position: 'absolute', top: -4, right: -4, width: 11, height: 11, borderRadius: '50%', background: tint, border: '2px solid #0a0a0a' }} />}
                         </button>
                       );

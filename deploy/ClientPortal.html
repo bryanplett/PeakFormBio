@@ -10,14 +10,14 @@
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
 <script src="api-client.js"></script>
-<script src="pricelists.js?v=3"></script>
+<script src="pricelists.js?v=4"></script>
 <script src="categories.js?v=2"></script>
 <script src="inventory-helper.js"></script>
 <script src="payment-config.js"></script>
 <script src="peptide-data.js"></script>
 <script src="peptide-specs.js?v=5"></script>
 <script type="text/babel" src="spec-card.jsx?v=3"></script>
-<script type="text/babel" src="product-page.jsx?v=4"></script>
+<script type="text/babel" src="product-page.jsx?v=5"></script>
 <script src="accessory-kits.js?v=2"></script>
 <script type="text/babel" src="weighin.jsx"></script>
 <script type="text/babel" src="onboarding-quiz.jsx"></script>
@@ -701,6 +701,29 @@ const parseLabel = (label) => {
   };
 };
 
+// Was-price marker. Renders nothing unless the product's pricelist entry has
+// a `was` above its current price (set in Admin → Pricelist). Used on the
+// store card, the product page and the cart line so a reduction reads the
+// same everywhere.
+const WasPrice = ({ label, fontSize = 12, pill = true, gap = 6 }) => {
+  const was = window.getWasPriceFor ? window.getWasPriceFor(label) : null;
+  if (!was) return null;
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap, whiteSpace: 'nowrap' }}>
+      <span style={{ textDecoration: 'line-through', color: 'rgba(255,255,255,0.4)', fontSize, fontWeight: 400 }}>
+        ${was.toLocaleString()}
+      </span>
+      {pill && (
+        <span style={{
+          fontSize: Math.max(9, fontSize - 2), fontWeight: 700, letterSpacing: 0.5, textTransform: 'uppercase',
+          color: '#7be39a', background: 'rgba(123,227,154,0.14)', border: '1px solid rgba(123,227,154,0.35)',
+          borderRadius: 980, padding: '1px 7px', lineHeight: 1.6,
+        }}>Reduced</span>
+      )}
+    </span>
+  );
+};
+
 // Map product name (lowercase substring) to photo path in /assets
 const PRODUCT_PHOTOS = [
   { match: 'semaglutide',  src: 'assets/product-semaglutide.png' },
@@ -1012,8 +1035,10 @@ const PortalRevealCard = ({ parsed, blurb, tint, isSelected, onSelect, onExpand,
             whiteSpace: 'nowrap', letterSpacing: 0.2,
           }}>{isKitCard ? (display.strength || '—') : hasVariants ? `${variants.length} strengths` : (display.strength || '—')}</span>
           <span style={{ flex: 1 }} />
+          {display.price && !wsSingle && <WasPrice label={display.fullLabel} fontSize={12} pill={!hasVariants} gap={5} />}
           <span style={{
             fontSize: isKitCard ? 17 : 14, fontWeight: 700, color: tint, whiteSpace: 'nowrap',
+            marginLeft: 6,
             visibility: display.price && !wsSingle ? 'visible' : 'hidden',
           }}>{display.price || '$0'}</span>
         </div>}
@@ -1354,6 +1379,8 @@ const PortalCatalog = ({ productOptions, selectedLabels = [], onSelect, inventor
             label: strength || '',
             sub: k && k.vials ? `${k.vials} vials` : '',
             price: v.parsed.price,
+            was: (window.getWasPriceFor && window.getWasPriceFor(v.parsed.fullLabel))
+              ? '$' + window.getWasPriceFor(v.parsed.fullLabel).toLocaleString() : '',
             inCart: selectedLabels.includes(v.parsed.fullLabel),
             outOfStock: portalOutOfStock(v.parsed, inventoryMap),
           };
@@ -2185,9 +2212,15 @@ const OrderForm = ({ userData, onOrderPlaced }) => {
   // discounts them.
   const isVialKit = (label) => !!(window.PFB_KIT_INFO || {})[label];
   const cartHasVialKit = cart.some(it => isVialKit(it.label));
+  // A product that's already been reduced (a `was` price set in Admin →
+  // Pricelist) is the sale — coupons don't come off it on top. Coupons still
+  // work normally on anything still at full price.
+  const isReducedLine = (label) => !!(window.isReducedLabel && window.isReducedLabel(label));
+  const cartHasReduced = cart.some(it => isReducedLine(it.label));
   const lineMatchesCoupon = (label) => {
     if (!matchedCoupon) return false;
     if (isVialKit(label)) return false;
+    if (isReducedLine(label)) return false;
     if (matchedCoupon.scope === 'all') return true;
     const scope = matchedCoupon.scope || '';
     const test = new RegExp('\\b' + escapeRegExp(scope) + '\\b', 'i');
@@ -2498,7 +2531,15 @@ const OrderForm = ({ userData, onOrderPlaced }) => {
                       <p style={{ fontSize: 15, fontWeight: 500, color: '#f5f5f7', marginBottom: 2 }}>{parsed.name}</p>
                       <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>
                         {parsed.strength}
-                        {parsed.price && !discounted && ` · ${parsed.price}`}
+                        {parsed.price && !discounted && (
+                          <>
+                            {' · '}
+                            <WasPrice label={item.label} fontSize={12} gap={5} />
+                            {window.getWasPriceFor && window.getWasPriceFor(item.label) ? ' ' : ''}
+                            <span style={window.getWasPriceFor && window.getWasPriceFor(item.label)
+                              ? { color: '#7be39a', fontWeight: 600 } : undefined}>{parsed.price}</span>
+                          </>
+                        )}
                         {discounted && (
                           <>
                             {' · '}
@@ -2575,6 +2616,11 @@ const OrderForm = ({ userData, onOrderPlaced }) => {
                   </div>
                 )}
               </div>
+              {couponActive && cartHasReduced && (
+                <p style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.5)', marginTop: 8, lineHeight: 1.5 }}>
+                  Reduced items keep their reduced price — the code applies to everything else in your cart.
+                </p>
+              )}
               {couponCode.trim() && !couponActive && (
                 <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginTop: 6, letterSpacing: '-0.1px' }}>
                   That code isn’t recognized. Double-check spelling or leave blank.
