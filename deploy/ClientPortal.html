@@ -18,7 +18,7 @@
 <script src="peptide-specs.js?v=5"></script>
 <script type="text/babel" src="spec-card.jsx?v=3"></script>
 <script type="text/babel" src="product-page.jsx?v=4"></script>
-<script src="accessory-kits.js"></script>
+<script src="accessory-kits.js?v=2"></script>
 <script type="text/babel" src="weighin.jsx"></script>
 <script type="text/babel" src="onboarding-quiz.jsx"></script>
 <script type="text/babel" src="age-verification.jsx"></script>
@@ -28,7 +28,7 @@
 <script type="text/babel" src="payment-instructions.jsx"></script>
 <script type="text/babel" src="recent-order.jsx?v=1"></script>
 <script type="text/babel" src="hormone-portal.jsx?v=1"></script>
-<script type="text/babel" src="restock-notice.jsx?v=2"></script>
+<script type="text/babel" src="pen-promo.jsx?v=6"></script>
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -1540,6 +1540,11 @@ const OrderForm = ({ userData, onOrderPlaced }) => {
     const pl = typeof window.getPricelist === 'function' ? window.getPricelist(key) : null;
     const hidden = new Set(((pl && pl.products) || []).filter(p => p.hidden).map(p => p.name.toLowerCase()));
     if (hidden.size) list = list.filter(l => !hidden.has(l.replace(/\s*—\s*\$[\d,.]+\s*$/, '').trim().toLowerCase()));
+    // Retired accessory packs never show in the store. "Accessory Pack — 01"
+    // survives only as a fallback for a pricelist that predates the rename.
+    const hasKit = list.some(l => /^accessory kit\b/i.test(l));
+    list = list.filter(l => !/^accessory pack\s*—\s*0[234]\b/i.test(l)
+                         && !(hasKit && /^accessory pack\s*—\s*01\b/i.test(l)));
     return list;
   }, [userData?.profile?.pricelist, userData?.id, plReady]);
 
@@ -1589,10 +1594,9 @@ const OrderForm = ({ userData, onOrderPlaced }) => {
       return [...prev, { label, qty: 1 }];
     });
     showToast(label.replace(/\s*—\s*\$[\d,.]+/, '').trim() + ' added');
-    // Auto-add the matching accessory kit (one kit per vial), per the
-    // "Accessory Kit Number" column in accessory-kits.js.
+    // Auto-add the accessory kit (one per vial) for products that take one.
     const kitNum = accessoryKitNumFor(label);
-    const kitLabel = kitNum ? findOptionLabel('Accessory Pack — ' + kitNum) : null;
+    const kitLabel = kitNum ? findKitLabel() : null;
     const per = vialsIn(label);
     if (kitLabel && !kitOptedOutRef.current.has(label)) {
       setCart(prev => {
@@ -1682,7 +1686,7 @@ const OrderForm = ({ userData, onOrderPlaced }) => {
     if (!delta || kitOptedOutRef.current.has(label)) return;
     delta = delta * vialsIn(label);
     const kitNum = accessoryKitNumFor(label);
-    const kitLabel = kitNum ? findOptionLabel('Accessory Pack — ' + kitNum) : null;
+    const kitLabel = kitNum ? findKitLabel() : null;
     if (!kitLabel) return;
     setCart(prev => {
       const ex = prev.find(i => i.label === kitLabel);
@@ -1725,6 +1729,11 @@ const OrderForm = ({ userData, onOrderPlaced }) => {
     const lower = prefix.toLowerCase();
     return productOptions.find(l => l.toLowerCase().startsWith(lower)) || null;
   };
+  // The single accessory kit. Falls back to the retired "Accessory Pack — 01"
+  // line for any pricelist that hasn't picked up the rename yet.
+  const findKitLabel = () =>
+    findOptionLabel(window.ACCESSORY_KIT_LABEL || 'Accessory Kit') ||
+    findOptionLabel('Accessory Pack — 01');
 
   // ─── GLP-switch check ────────────────────────────────────────────────
   // If the cart holds a GLP (Semaglutide / Tirzepatide / Retatrutide) that is
@@ -2328,8 +2337,8 @@ const OrderForm = ({ userData, onOrderPlaced }) => {
               opacity: kitOptOut ? 0.45 : 1, transition: 'opacity .15s',
             }}>
               <span style={{ fontSize: 13, color: '#ff9f0a', fontWeight: 500 }}>
-                Pack {accessoryPromptFor.kitNum}{' '}
-                <span style={{ color: 'rgba(255,255,255,0.55)', fontWeight: 400 }}>· {(window.ACCESSORY_KIT_CONTENTS || {})[accessoryPromptFor.kitNum]}</span>
+                {window.ACCESSORY_KIT_LABEL || 'Accessory Kit'}{' '}
+                <span style={{ color: 'rgba(255,255,255,0.55)', fontWeight: 400 }}>· {window.ACCESSORY_KIT_SUMMARY || ''}</span>
               </span>
               <span style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.55)', whiteSpace: 'nowrap' }}>{accessoryPromptFor.kitLabel.match(/\$[\d.]+/)?.[0] || ''}</span>
             </div>
@@ -4335,7 +4344,13 @@ const Portal = ({ userId, onLogout }) => {
       {/* Main content */}
       <main style={{ flex: 1, minWidth: 0, padding: '48px 40px', paddingBottom: 80, background: '#0a0a0a' }}>
         <SpecialPromoBanner onOpen={() => setCarnitineOpen(true)} />
-        {window.RestockNotice && <window.RestockNotice />}
+        {window.PenPromo && (
+          <window.PenPromo onAdd={(name) => {
+            switchTab('order');
+            window.history.replaceState({}, '', window.location.pathname + `?add=${encodeURIComponent(name)}&qty=1` + window.location.hash);
+            window.dispatchEvent(new CustomEvent('pfb-deep-link'));
+          }} />
+        )}
         {carnitineOpen && (
           <SpecialModal
             onClose={() => setCarnitineOpen(false)}

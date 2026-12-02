@@ -4,7 +4,8 @@
 
 const FA_TEAM = ['Kaia', 'Victor', 'Melissa', 'Christi', 'Bryan'];
 const FA_SELF = ['Kaia', 'Victor', 'Melissa', 'Christi'];
-const FA_EXTRAS = ['Syringes/Wipes', 'BAC water', 'Reconstitution syringe', 'Recon sticker', 'Info Sheet', 'Pickup SJ', 'Pickup MH', 'Pickup MV'];
+// What goes in the box is no longer picked by hand — fulfillment-rules.js
+// derives it from the order (vial prep + how it leaves here).
 const faToken = () => localStorage.getItem('_pfb_token');
 const faApi = async (path, opts = {}) => {
   const r = await fetch('/api/admin/fulfillment/' + path, {
@@ -67,44 +68,66 @@ const faS = {
   box: (on) => ({ width: 20, height: 20, borderRadius: 6, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', border: on ? 'none' : '1.5px solid rgba(255,255,255,0.3)', background: on ? '#2997ff' : 'transparent', color: '#fff', fontSize: 13, fontWeight: 700 }),
 };
 
-const FaCheckRow = ({ on, label, onToggle }) => (
-  <div style={{ ...faS.row, borderColor: on ? 'rgba(41,151,255,0.4)' : 'rgba(255,255,255,0.06)' }} onClick={onToggle}>
-    <span style={faS.box(on)}>{on ? '✓' : ''}</span>
-    <span>{label}</span>
+// One line of the instruction sheet.
+const FaSheetLine = ({ children }) => (
+  <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '6px 0', fontSize: 14, lineHeight: 1.45 }}>
+    <span style={{ color: '#2997ff', flexShrink: 0, marginTop: 1 }}>•</span>
+    <span>{children}</span>
   </div>
 );
 
-// ── Checklist modal ─────────────────────────────────────────────────────────
+const FaSection = ({ title, children, tone }) => (
+  <div style={{
+    background: tone === 'warn' ? 'rgba(255,159,10,0.08)' : 'rgba(255,255,255,0.03)',
+    border: '1px solid ' + (tone === 'warn' ? 'rgba(255,159,10,0.3)' : 'rgba(255,255,255,0.07)'),
+    borderRadius: 12, padding: '14px 16px', marginBottom: 12,
+  }}>
+    <div style={{ fontSize: 11, fontWeight: 700, color: tone === 'warn' ? '#ff9f0a' : 'rgba(255,255,255,0.5)', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 8 }}>{title}</div>
+    {children}
+  </div>
+);
+
+// ── Instruction sheet modal ─────────────────────────────────────────────────
+// Nothing to tick: the sheet is built from the order and sent as-is.
 window.FulfillmentChecklistModal = ({ orders, assignee, clientName, onCancel, onDone }) => {
   const first = orders[0];
-  const itemLines = faItemLines(orders);
-  const all = [...itemLines, ...FA_EXTRAS];
-  const [checked, setChecked] = React.useState({});
   const [note, setNote] = React.useState('');
   const [sending, setSending] = React.useState(false);
   const [error, setError] = React.useState('');
+  const [prepOverride, setPrepOverride] = React.useState(null);
   const shipped = faIsShipped(first);
-  const isPickup = String(first.shipping_method || '').startsWith('Pickup');
-  const sm = String(first.shipping_method || '');
-  const [prep, setPrep] = React.useState(/Premixed/i.test(sm) ? 'reconstitute' : /Powder|Lyophil/i.test(sm) ? 'lyophilized' : isPickup ? 'reconstitute' : 'lyophilized');
   const [presetTick, setPresetTick] = React.useState(0);
   React.useEffect(() => { if (window.loadReconPresets) window.loadReconPresets().then(() => setPresetTick(t => t + 1)); }, []);
+
+  // Everything in the box, worked out from the order itself.
+  const sheet = React.useMemo(() => {
+    const rules = window.PFB_FULFILLMENT;
+    if (!rules) return null;
+    const base = rules.build(orders);
+    if (!prepOverride || prepOverride === base.prep) return base;
+    // Manual correction when the order data is wrong about the vial form.
+    return rules.build(orders.map(o => ({
+      ...o,
+      shipping_method: String(o.shipping_method || '').replace(/premixed|lyophilized/ig, '') + ' — ' + prepOverride,
+    })));
+  }, [orders, prepOverride]);
+
   const recon = React.useMemo(() => faReconFor(orders), [orders, presetTick]);
-  const toggle = (k) => setChecked(c => ({ ...c, [k]: !c[k] }));
-  const picked = all.filter(k => checked[k]);
+  const reconLines = sheet && sheet.reconstitute ? recon : [];
 
   const send = async () => {
-    if (!picked.length) { setError('Check at least one item.'); return; }
+    if (!sheet) { setError('Fulfillment rules failed to load — reload the page.'); return; }
     setSending(true); setError('');
     try {
       const res = await faApi('assign', { method: 'POST', body: JSON.stringify({
         key: faGroupKey(orders), assignee, orderRef: first.order_reference || '', clientName: clientName || '',
-        items: picked, note, shippingMethod: first.shipping_method || '',
-        address: shipped ? first.shipping_address : '',
-        prep: prep === 'reconstitute' ? 'Reconstitute' : 'Lyophilized powder',
-        recon: prep === 'reconstitute' ? recon.filter(r => !r.missing).map(r => r.text) : [],
-        reconMissing: prep === 'reconstitute' ? recon.filter(r => r.missing).map(r => r.label) : [],
-        reconSteps: prep === 'reconstitute' ? FA_RECON_STEPS : [],
+        items: sheet.pack, note, shippingMethod: first.shipping_method || '',
+        address: sheet.handoff.address || (shipped ? first.shipping_address : ''),
+        prep: sheet.prep,
+        sheet,
+        recon: reconLines.filter(r => !r.missing).map(r => r.text),
+        reconMissing: reconLines.filter(r => r.missing).map(r => r.label),
+        reconSteps: sheet.reconstitute ? FA_RECON_STEPS : [],
       }) });
       onDone(res);
     } catch (e) { setError(e.message); setSending(false); }
@@ -117,47 +140,58 @@ window.FulfillmentChecklistModal = ({ orders, assignee, clientName, onCancel, on
         <h3 style={{ fontSize: 22, fontWeight: 600, letterSpacing: '-0.02em', marginBottom: 4 }}>{first.order_reference || 'Order'}</h3>
         <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.5)', marginBottom: 22 }}>{clientName}{first.shipping_method ? ` · ${first.shipping_method}` : ''}</p>
 
-        <span style={faS.label}>Vial prep</span>
-        <div style={{ display: 'flex', gap: 8, marginBottom: prep === 'reconstitute' ? 12 : 20 }}>
-          {[['reconstitute', 'Reconstitute'], ['lyophilized', 'Lyophilized powder']].map(([v, l]) => (
-            <button key={v} type="button" onClick={() => setPrep(v)} style={{
-              flex: 1, padding: '10px 12px', borderRadius: 10, fontSize: 13.5, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', color: '#f5f5f7',
-              border: `1px solid ${prep === v ? 'rgba(41,151,255,0.6)' : 'rgba(255,255,255,0.1)'}`, background: prep === v ? 'rgba(41,151,255,0.12)' : 'rgba(255,255,255,0.03)',
-            }}>{l}</button>
-          ))}
-        </div>
-        {prep === 'reconstitute' && (
-          <div style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 10, padding: '12px 14px', marginBottom: 20, fontSize: 13.5, lineHeight: 1.55 }}>
-            {recon.length === 0 && <div style={{ color: 'rgba(255,255,255,0.5)' }}>No peptide vials on this order.</div>}
-            {recon.map(r => r.missing
-              ? <div key={r.label} style={{ color: '#ff9f0a' }}>{r.label}: no calculator recommendation for this vial size. Add one in Client Tools → Calculator Guide.</div>
-              : <div key={r.label}>{r.text}</div>)}
-          </div>
-        )}
+        {!sheet && <div style={{ color: '#ff9f0a', fontSize: 13.5, marginBottom: 16 }}>fulfillment-rules.js didn't load — reload the page before sending.</div>}
 
-        <span style={faS.label}>Items on this order</span>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 20 }}>
-          {itemLines.map(k => <FaCheckRow key={k} label={k} on={!!checked[k]} onToggle={() => toggle(k)} />)}
-        </div>
-        <span style={faS.label}>Also include</span>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 20 }}>
-          {FA_EXTRAS.map(k => <FaCheckRow key={k} label={k} on={!!checked[k]} onToggle={() => toggle(k)} />)}
-        </div>
+        {sheet && (<>
+          <FaSection title="Vials" tone={sheet.reconstitute ? undefined : undefined}>
+            <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 2 }}>
+              {sheet.prep} — {sheet.reconstitute ? 'reconstitute before it goes out' : 'do not reconstitute'}
+            </div>
+            <button type="button"
+              onClick={() => setPrepOverride(sheet.prep === 'Premixed' ? 'Lyophilized' : 'Premixed')}
+              style={{ background: 'none', border: 'none', padding: 0, marginTop: 6, color: 'rgba(255,255,255,0.4)', fontSize: 12, fontFamily: 'inherit', cursor: 'pointer', textDecoration: 'underline' }}>
+              Order data wrong? Switch to {sheet.prep === 'Premixed' ? 'lyophilized' : 'premixed'}
+            </button>
+          </FaSection>
 
-        {shipped && (
-          <div style={{ marginBottom: 20 }}>
-            <span style={faS.label}>Ship to (included in message)</span>
-            <div style={{ fontSize: 14, whiteSpace: 'pre-wrap', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 10, padding: '11px 14px', lineHeight: 1.5 }}>{first.shipping_address}</div>
-          </div>
-        )}
+          {sheet.reconstitute && (
+            <FaSection title="Reconstitution">
+              {reconLines.length === 0 && <div style={{ fontSize: 13.5, color: 'rgba(255,255,255,0.5)' }}>No peptide vials on this order.</div>}
+              {reconLines.map(r => r.missing
+                ? <FaSheetLine key={r.label}><span style={{ color: '#ff9f0a' }}>{r.label}: no calculator recommendation for this vial size. Add one in Client Tools → Calculator Guide.</span></FaSheetLine>
+                : <FaSheetLine key={r.label}>{r.text}</FaSheetLine>)}
+              {reconLines.some(r => !r.missing) && (
+                <ol style={{ margin: '10px 0 0 0', paddingLeft: 20, fontSize: 13, lineHeight: 1.6, color: 'rgba(255,255,255,0.65)' }}>
+                  {FA_RECON_STEPS.map(s => <li key={s}>{s}</li>)}
+                </ol>
+              )}
+            </FaSection>
+          )}
+
+          <FaSection title={'Pack' + (sheet.kit.count ? ` · ${sheet.kit.count}× accessory kit` : '')}>
+            {sheet.pack.map((p, i) => <FaSheetLine key={p + i}>{p}</FaSheetLine>)}
+          </FaSection>
+
+          <FaSection title={sheet.handoff.kind === 'pickup' ? 'Handoff' : 'Send to'}>
+            <div style={{ fontSize: 15, fontWeight: 600 }}>{sheet.handoff.label}</div>
+            {sheet.handoff.address && (
+              <div style={{ fontSize: 14, whiteSpace: 'pre-wrap', marginTop: 6, lineHeight: 1.5, color: 'rgba(255,255,255,0.8)' }}>{sheet.handoff.address}</div>
+            )}
+          </FaSection>
+
+          <FaSection title="Before it goes out">
+            <FaSheetLine>{sheet.seal}</FaSheetLine>
+          </FaSection>
+        </>)}
+
         <span style={faS.label}>Note for {assignee} (optional)</span>
         <textarea className="field-input" rows={2} value={note} onChange={e => setNote(e.target.value)} style={{ width: '100%', resize: 'vertical', marginBottom: 18 }} />
 
         {error && <div style={{ color: '#ff453a', fontSize: 13, marginBottom: 12 }}>{error}</div>}
         <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
           <button className="btn-ghost" onClick={onCancel} disabled={sending}>Cancel</button>
-          <button className="btn-primary" onClick={send} disabled={sending || !picked.length} style={{ opacity: picked.length ? 1 : 0.5 }}>
-            {sending ? 'Sending…' : `Send to ${assignee} (${picked.length})`}
+          <button className="btn-primary" onClick={send} disabled={sending || !sheet} style={{ opacity: sheet ? 1 : 0.5 }}>
+            {sending ? 'Sending…' : `Send to ${assignee}`}
           </button>
         </div>
       </div>
@@ -295,7 +329,13 @@ window.FulfillmentBoard = ({ sb, clients, onBack }) => {
                   {a.prep && <div style={{ fontSize: 13.5, marginBottom: 8 }}><strong>Prep:</strong> {a.prep}</div>}
                   {(a.recon || []).length > 0 && <div style={{ fontSize: 13, marginBottom: 8, color: 'rgba(255,255,255,0.75)', lineHeight: 1.5 }}>{a.recon.map(t => <div key={t}>{t}</div>)}</div>}
                   <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, lineHeight: 1.6 }}>{a.items.map(i => <li key={i}>{i}</li>)}</ul>
-                  {a.address && <div style={{ fontSize: 13, marginTop: 10, whiteSpace: 'pre-wrap', color: 'rgba(255,255,255,0.75)' }}><strong>Ship to:</strong> {a.address}</div>}
+                  {a.sheet && a.sheet.handoff && (
+                    <div style={{ fontSize: 13, marginTop: 10, whiteSpace: 'pre-wrap', color: 'rgba(255,255,255,0.75)' }}>
+                      <strong>{a.sheet.handoff.label}{a.sheet.handoff.address ? ':' : ''}</strong>{a.sheet.handoff.address ? ' ' + a.sheet.handoff.address : ''}
+                    </div>
+                  )}
+                  {!a.sheet && a.address && <div style={{ fontSize: 13, marginTop: 10, whiteSpace: 'pre-wrap', color: 'rgba(255,255,255,0.75)' }}><strong>Ship to:</strong> {a.address}</div>}
+                  {a.sheet && a.sheet.seal && <div style={{ fontSize: 12.5, marginTop: 8, color: 'rgba(255,255,255,0.55)' }}>{a.sheet.seal}</div>}
                   {a.note && <div style={{ fontSize: 13, marginTop: 8, color: 'rgba(255,255,255,0.75)' }}><strong>Note:</strong> {a.note}</div>}
                   <div style={{ fontSize: 11.5, marginTop: 10, color: 'rgba(255,255,255,0.4)' }}>Email: {a.emailStatus || '—'} · SMS: {a.smsStatus || '—'}</div>
                 </div>

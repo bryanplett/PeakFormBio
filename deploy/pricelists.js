@@ -64,10 +64,7 @@ window.PRICELISTS = {
       { name: 'Retatrutide — 30mg',    price: 150, category: 'Metabolic / Weight Management', public: false },
       { name: 'Retatrutide — 60mg',    price: 195, category: 'Metabolic / Weight Management', public: false },
       { name: 'BAC Water — 10mL',        price:  10, category: 'Accessories', public: false },
-      { name: 'Accessory Pack — 01',     price:   5, category: 'Accessories', public: false },
-      { name: 'Accessory Pack — 02',     price:  10, category: 'Accessories', public: false },
-      { name: 'Accessory Pack — 03',     price:  15, category: 'Accessories', public: false },
-      { name: 'Accessory Pack — 04',     price:   5, category: 'Accessories', public: false },
+      { name: 'Accessory Kit',           price:   5, category: 'Accessories', public: false },
       { name: 'V2 Reusable Research Peptide Pen Injector', price: 25, category: 'Accessories', public: false },
       { name: 'Disposable Peptide Pen | Adjustable 0–60 Unit Dial', price: 10, category: 'Accessories', public: false },
       { name: 'Trenergy Caffeine Pouches, Watermelon, 100mg (20 Pouches)', price: 7, category: 'Supplements', public: false },
@@ -122,6 +119,45 @@ const _NEW_DEFAULT_PRODUCTS = [
     { name: 'Trenergy Caffeine Pouches, Watermelon, 100mg (20 Pouches)', price: 7, category: 'Supplements', public: false },
   ] },
 ];
+// One-time fixes to pricelists already saved in Admin: rename a product (prices
+// and overrides ride along) and retire ones that no longer exist. Marked the
+// same way as _NEW_DEFAULT_PRODUCTS so a deliberate re-add isn't undone.
+const _PRODUCT_MIGRATIONS = [
+  {
+    mark: 'accessory_kit_v1',
+    rename: { 'Accessory Pack — 01': 'Accessory Kit' },
+    retire: ['Accessory Pack — 02', 'Accessory Pack — 03', 'Accessory Pack — 04'],
+    ensure: { name: 'Accessory Kit', price: 5, category: 'Accessories', public: false },
+  },
+];
+function _applyProductMigrations(v) {
+  Object.keys(v).forEach(k => {
+    const tier = v[k];
+    if (!tier || !Array.isArray(tier.products)) return;
+    tier._migrated = tier._migrated || [];
+    _PRODUCT_MIGRATIONS.forEach(m => {
+      if (tier._migrated.includes(m.mark)) return;
+      if (m.rename) {
+        tier.products.forEach(p => {
+          if (p && m.rename[p.name] && !tier.products.some(q => q && q.name === m.rename[p.name])) {
+            p.name = m.rename[p.name];
+          }
+        });
+      }
+      if (m.retire) {
+        const gone = new Set(m.retire);
+        // A renamed entry may leave a duplicate behind; drop retired names only.
+        tier.products = tier.products.filter(p => !(p && gone.has(p.name)));
+      }
+      if (m.ensure && !tier.products.some(p => p && p.name === m.ensure.name)) {
+        tier.products.push({ ...m.ensure });
+      }
+      tier._migrated.push(m.mark);
+    });
+  });
+  return v;
+}
+
 function _addNewDefaultProducts(v) {
   Object.keys(v).forEach(k => {
     const tier = v[k];
@@ -157,7 +193,7 @@ window.loadPricelists = async function(sb) {
     // Replace the active object IN PLACE-style (reassign) so all helpers that
     // read window.PRICELISTS pick up the live version immediately.
     const _v = { ...data.value }; delete _v.telegram; // Telegram tier retired
-    window.PRICELISTS = _addNewDefaultProducts(_v);
+    window.PRICELISTS = _applyProductMigrations(_addNewDefaultProducts(_v));
     if (window.applyProductCategories) window.applyProductCategories(window.PRICELISTS);
     return window.PRICELISTS;
   } catch (_err) {
