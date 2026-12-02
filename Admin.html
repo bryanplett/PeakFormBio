@@ -1,0 +1,2263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PeakForm Bio — Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<script src="api-client.js"></script>
+<script src="pricelists.js?v=4"></script>
+<script src="categories.js?v=2"></script>
+<script src="inventory-helper.js"></script>
+<script src="food-db.js"></script>
+<script src="payment-config.js"></script>
+<script type="text/babel" src="weighin.jsx"></script>
+<script type="text/babel" src="workout-editor.jsx"></script>
+<script type="text/babel" src="recipes-db.jsx"></script>
+<script type="text/babel" src="nutrition-editor.jsx"></script>
+<script type="text/babel" src="macros-calculator.jsx"></script>
+<script type="text/babel" src="mp-foodpicker.jsx"></script>
+<script type="text/babel" src="mp-macropanel.jsx"></script>
+<script type="text/babel" src="meal-planner-v2.jsx"></script>
+<script src="payment-instructions.jsx" type="text/babel"></script>
+<script type="text/babel" src="payment-settings.jsx"></script>
+<script type="text/babel" src="pricelist-manager.jsx?v=6"></script>
+<script type="text/babel" src="workout-builder.jsx"></script>
+<script type="text/babel" src="profile-editor.jsx"></script>
+<script type="text/babel" src="portal-access.jsx?v=1"></script>
+<script type="text/babel" src="client-invite.jsx?v=2"></script>
+<script type="text/babel" src="coupons-manager.jsx?v=20260821"></script>
+<script type="text/babel" src="fulfillment-tally.jsx"></script>
+<script src="accessory-kits.js?v=2"></script>
+<script src="fulfillment-rules.js?v=1"></script>
+<script type="text/babel" src="fulfillment-assign.jsx?v=6"></script>
+<script type="text/babel" src="referrals-report.jsx"></script>
+<script src="recon-presets.js"></script>
+<script type="text/babel" src="recon-presets-manager.jsx"></script>
+<script src="peptide-specs.js?v=5"></script>
+<script type="text/babel" src="spec-card.jsx?v=3"></script>
+<script type="text/babel" src="peptide-specs-manager.jsx?v=5"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    background: #0a0a0a; color: #f5f5f7;
+    -webkit-font-smoothing: antialiased;
+  }
+  input, select, textarea, button { font-family: inherit; }
+  button:active { transform: scale(0.97); }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 3px; }
+
+  .field-input {
+    width: 100%; border: 1px solid rgba(255,255,255,0.10); border-radius: 10px;
+    padding: 11px 14px; font-size: 15px; color: #f5f5f7; background: rgba(255,255,255,0.06);
+    outline: none; transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .field-input::placeholder { color: rgba(255,255,255,0.28); }
+  .field-input:focus { border-color: #2997ff; box-shadow: 0 0 0 3px rgba(41,151,255,0.14); }
+  textarea.field-input { resize: vertical; min-height: 120px; font-family: 'SF Mono', Menlo, monospace; font-size: 14px; line-height: 1.6; }
+  select.field-input { appearance: none; cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23ffffff' stroke-width='1.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center;
+  }
+  select.field-input option { background: #1a1a1c; color: #f5f5f7; }
+  .btn-blue {
+    background: #0066cc; color: #fff; border: none; border-radius: 980px;
+    padding: 11px 24px; font-size: 15px; font-weight: 400; cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .btn-blue:hover { background: #2997ff; }
+  .btn-ghost {
+    background: transparent; color: #2997ff; border: 1px solid rgba(41,151,255,0.5);
+    border-radius: 980px; padding: 9px 18px; font-size: 14px; cursor: pointer;
+  }
+  .btn-ghost:hover { border-color: #2997ff; }
+  .card {
+    background: #1a1a1c; border-radius: 18px;
+    border: 1px solid rgba(255,255,255,0.07); padding: 28px;
+  }
+  .tag {
+    display: inline-flex; align-items: center;
+    padding: 3px 10px; border-radius: 980px; font-size: 12px; font-weight: 600;
+  }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.2; } }
+  .nav-badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #ff9f0a;
+    margin-left: 6px;
+    animation: blink 1.2s ease-in-out infinite;
+    flex-shrink: 0;
+  }
+  .fade-in { animation: fadeIn 0.2s ease; }
+
+  /* ---- Mobile responsive ---- */
+  .admin-header { padding: 20px 32px; }
+  .admin-header-actions { gap: 16px; }
+  .admin-main { max-width: 1100px; margin: 0 auto; padding: 40px 32px; }
+  /* Wider container for views that show the orders table — it has too many
+     columns to fit comfortably in 1100px. */
+  .admin-main.is-wide { max-width: 1480px; }
+  .admin-email { display: inline; }
+  .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .table-wrap table { min-width: 640px; }
+  .filter-chips { gap: 6px; }
+
+  @media (max-width: 720px) {
+    .admin-header { padding: 14px 16px; flex-wrap: wrap; row-gap: 10px; }
+    .admin-header-actions { gap: 8px; flex-wrap: wrap; justify-content: flex-end; flex: 1; }
+    .admin-email { display: none; }
+    .admin-main { padding: 20px 14px; }
+    .card { padding: 18px; border-radius: 14px; }
+    .btn-ghost { padding: 7px 12px; font-size: 13px; }
+    .btn-blue { padding: 10px 18px; font-size: 14px; }
+    .field-input { font-size: 16px; padding: 11px 12px; } /* 16px avoids iOS zoom on focus */
+    h2 { font-size: 22px !important; }
+    h3 { font-size: 17px !important; }
+    .table-wrap table { min-width: 560px; }
+  }
+  @media (max-width: 480px) {
+    .admin-header-actions .label-long { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+
+const sb = window.createApiClient();
+window.supabaseClient = sb; // expose so inventory-helper.js can use it
+
+const ADMIN_EMAIL = 'bryanplett@gmail.com';
+
+const STATUS_COLORS = {
+  pending: { bg: 'rgba(255,159,10,0.14)', fg: '#ff9f0a' },
+  invoiced: { bg: 'rgba(41,151,255,0.14)', fg: '#2997ff' },
+  paid: { bg: 'rgba(52,199,89,0.14)', fg: '#34c759' },
+  reported: { bg: 'rgba(41,151,255,0.14)', fg: '#2997ff' },
+  shipped: { bg: 'rgba(191,90,242,0.14)', fg: '#bf5af2' },
+  delivered: { bg: 'rgba(255,255,255,0.10)', fg: 'rgba(255,255,255,0.7)' },
+  completed: { bg: 'rgba(52,199,89,0.14)', fg: '#34c759' },
+  cancelled: { bg: 'rgba(255,69,58,0.14)', fg: '#ff453a' },
+  unpaid:    { bg: 'rgba(255,159,10,0.14)', fg: '#ff9f0a' },
+  'Sent Kaia':    { bg: 'rgba(100,210,255,0.14)', fg: '#64d2ff' },
+  'Sent Victor':  { bg: 'rgba(100,210,255,0.14)', fg: '#64d2ff' },
+  'Sent Melissa': { bg: 'rgba(100,210,255,0.14)', fg: '#64d2ff' },
+  'Sent Christi': { bg: 'rgba(100,210,255,0.14)', fg: '#64d2ff' },
+  'Sent Bryan':   { bg: 'rgba(100,210,255,0.14)', fg: '#64d2ff' },
+};
+
+// Legacy combined list (kept for the status-filter chips on All Orders, which
+// search both fulfillment and payment values).
+const STATUS_OPTIONS = ['pending', 'invoiced', 'paid', 'shipped', 'delivered', 'completed', 'cancelled'];
+
+// Split status: one dropdown for fulfillment, one for payment.
+// Migration 2026_payment_status.sql moved 'invoiced'/'paid' off of `status`
+// onto its own `payment_status` column.
+const FULFILLMENT_OPTIONS = ['pending', 'Sent Kaia', 'Sent Victor', 'Sent Melissa', 'Sent Christi', 'Sent Bryan', 'shipped', 'Packed SJ', 'Packed MH', 'completed', 'cancelled'];
+const PAYMENT_OPTIONS     = ['unpaid', 'reported', 'invoiced', 'paid'];
+
+// Read effective fulfillment + payment from an order row, transparently
+// handling legacy rows (where 'invoiced'/'paid' was stored in `status`
+// because the migration hadn't run yet).
+function readStatuses(o) {
+  const rawStatus = o.status || 'pending';
+  const isLegacyPayment = rawStatus === 'paid' || rawStatus === 'invoiced';
+  const fulfillment = isLegacyPayment ? 'pending' : rawStatus;
+  // payment_status (new column) wins; otherwise infer from legacy status.
+  let payment = o.payment_status || (isLegacyPayment ? rawStatus : null);
+  return { fulfillment, payment: payment || 'unpaid' };
+}
+
+// ─── Pricing helpers ─────────────────────────────────────────────────────────
+// Product labels look like "Retatrutide — 10mg — $160". Extract the price.
+function priceFromLabel(label) {
+  const m = (label || '').match(/\$([\d,.]+)/);
+  return m ? parseFloat(m[1].replace(/,/g, '')) || 0 : 0;
+}
+
+function couponMatchesLabel(coupon, label) {
+  if (!coupon) return false;
+  if (!coupon.scope || coupon.scope === 'all') return true;
+  // Scopes store the peptide name (e.g. "ARA-290"); legacy keys like
+  // 'retatrutide' / 'glutathione' / 'carnitine' match the same way.
+  const esc = String(coupon.scope).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp('\\b' + esc + '\\b', 'i').test(label || '');
+}
+
+// Compute pricing for a single order *group* (one checkout, possibly N lines).
+// shipping/coupon/payment fields are duplicated on every line by the portal,
+// so we read them off the first line.
+function computeGroupTotals(groupOrders, couponsByCode) {
+  const first = groupOrders[0] || {};
+  const coupon = first.coupon_code
+    ? (couponsByCode[String(first.coupon_code).toLowerCase()] || null)
+    : null;
+  let original = 0;
+  let afterPctDiscount = 0;
+  for (const o of groupOrders) {
+    const label = o.product || o.item || '';
+    const qty = parseInt(o.quantity ?? o.qty ?? 1, 10) || 1;
+    const price = priceFromLabel(label);
+    original += price * qty;
+    if (coupon && coupon.kind === 'percent' && couponMatchesLabel(coupon, label)) {
+      const pct = parseFloat(coupon.amount) || 0;
+      afterPctDiscount += Math.max(0, price * (1 - pct / 100)) * qty;
+    } else {
+      afterPctDiscount += price * qty;
+    }
+  }
+  let fixedDiscount = 0;
+  if (coupon && coupon.kind === 'fixed') {
+    const matchingSubtotal = groupOrders.reduce((s, o) => {
+      const label = o.product || o.item || '';
+      const qty = parseInt(o.quantity ?? o.qty ?? 1, 10) || 1;
+      return couponMatchesLabel(coupon, label) ? s + priceFromLabel(label) * qty : s;
+    }, 0);
+    fixedDiscount = Math.min(matchingSubtotal, parseFloat(coupon.amount) || 0);
+  }
+  const subtotal = Math.max(0, afterPctDiscount - fixedDiscount);
+  const discount = Math.max(0, original - subtotal);
+  const shipping = Number(first.shipping_cost || 0) || 0;
+  const total = subtotal + shipping;
+  return { coupon, original, subtotal, discount, shipping, total };
+}
+
+// Group consecutive orders from the same checkout. The client portal inserts
+// one `orders` row per cart line; they share (client_id, payment_method,
+// shipping_method, coupon_code) and have `created_at` within seconds of each
+// other. We collapse them into one visual order.
+//   `sorted` is expected to be newest-first.
+function groupOrders(sorted) {
+  const groups = [];
+  for (const o of sorted) {
+    const t = new Date(o.created_at || o.ordered_at || 0).getTime();
+    const key = [
+      o.client_id || '',
+      o.payment_method || '',
+      o.shipping_method || '',
+      o.coupon_code || '',
+      o.shipping_address || '',
+    ].join('|');
+    const last = groups[groups.length - 1];
+    // Same checkout if same key AND within 5 minutes of the group's most
+    // recent line (orders flow in desc, so we extend backwards in time).
+    if (last && last.key === key && Math.abs(t - last.minT) <= 5 * 60 * 1000) {
+      last.orders.push(o);
+      last.minT = Math.min(last.minT, t);
+      last.maxT = Math.max(last.maxT, t);
+    } else {
+      groups.push({ key, orders: [o], minT: t, maxT: t });
+    }
+  }
+  return groups;
+}
+
+// Shared with referrals-report.jsx (separate Babel scope).
+Object.assign(window, { readStatuses, computeGroupTotals, groupOrders });
+
+// ─── Inventory helper ────────────────────────────────────────────────────────────────
+// Cart labels look like "Retatrutide — 10mg — $160". The inventory table is
+// keyed by the canonical product name without the trailing " — $price" suffix.
+function canonicalProductName(label) {
+  if (!label) return '';
+  return String(label).replace(/\s+—\s+\$[\d,.]+\s*$/, '').trim();
+}
+
+// Decrement stock for an order that just moved to "completed". Guarded by
+// `orders.inventory_applied` so flipping status back and forth doesn't
+// double-count. Returns { ok, error } so callers can surface failures.
+async function decrementInventoryForOrder(order) {
+  try {
+    // Re-fetch to read the current `inventory_applied` flag and avoid races.
+    const { data: fresh, error: fetchErr } = await sb.from('orders')
+      .select('id, product, item, quantity, qty, inventory_applied')
+      .eq('id', order.id).single();
+    if (fetchErr) return { ok: false, error: fetchErr.message };
+    if (fresh.inventory_applied) return { ok: true, alreadyApplied: true };
+
+    const productLabel = fresh.product || fresh.item || order.product || order.item || '';
+    const qty = parseInt(fresh.quantity ?? fresh.qty ?? order.quantity ?? order.qty ?? 1, 10) || 1;
+    const name = canonicalProductName(productLabel);
+    if (!name) return { ok: false, error: 'No product name on order.' };
+
+    // Read current stock (may not exist yet)
+    const { data: inv } = await sb.from('inventory').select('stock').eq('product_name', name).maybeSingle();
+    const current = inv?.stock ?? 0;
+    const next = current - qty;
+
+    const { error: upErr } = await sb.from('inventory').upsert(
+      { product_name: name, stock: next, updated_at: new Date().toISOString() },
+      { onConflict: 'product_name' }
+    );
+    if (upErr) return { ok: false, error: upErr.message };
+
+    // Mark applied. If the column doesn't exist yet (migration not run),
+    // swallow that specific error so the UI still works — admin will run the
+    // migration and idempotency will start working then.
+    const { error: flagErr } = await sb.from('orders')
+      .update({ inventory_applied: true }).eq('id', order.id);
+    if (flagErr && !/column .* does not exist/i.test(flagErr.message)) {
+      return { ok: false, error: flagErr.message };
+    }
+    return { ok: true, name, qty, newStock: next };
+  } catch (err) {
+    return { ok: false, error: err.message || String(err) };
+  }
+}
+
+// ─── Shared Orders Table ─────────────────────────────────────────────────────
+// Renders a list of order rows as a flat table, with the portal's per-line
+// inserts visually grouped back into single checkouts. Used by both the
+// ClientDetail "orders" tab (showClient=false) and the global AllOrders view.
+const OrdersTable = ({
+  orders, couponsByCode, showClient, client, clientById,
+  onOpenClient, onSetGroupStatus, onSetGroupPaymentStatus,
+}) => {
+  const groups = React.useMemo(() => groupOrders(orders || []), [orders]);
+
+  if (!orders || orders.length === 0) {
+    return (
+      <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+        <div style={{ padding: 24, color: 'rgba(255,255,255,0.4)' }}>No orders.</div>
+      </div>
+    );
+  }
+
+  const headers = showClient
+    ? ['Date', 'Ref', 'Client', 'Items', 'Payment', 'Shipping', 'Total', 'Notes', 'Fulfillment', 'Payment']
+    : ['Date', 'Ref', 'Items', 'Payment', 'Shipping', 'Total', 'Notes', 'Fulfillment', 'Payment'];
+
+  // Column widths — explicit, so nothing gets squeezed off-screen.
+  const colWidths = showClient
+    ? ['85px', '95px', '150px', '250px', '100px', '180px', '110px', '130px', '115px', '115px']
+    : ['85px', '95px',         '250px', '100px', '180px', '110px', '130px', '115px', '115px'];
+
+  const [sendTo, setSendTo] = React.useState(null); // { orders, assignee, clientName }
+  const pickFulfillment = (g, value, c) => {
+    if (/^Sent (Kaia|Victor|Melissa|Christi|Bryan)$/.test(value) && window.FulfillmentChecklistModal) {
+      setSendTo({ orders: g.orders, assignee: value.slice(5), clientName: c ? (c.name || c.email) : '' });
+      return;
+    }
+    onSetGroupStatus && onSetGroupStatus(g.orders, value);
+  };
+
+  return (
+    <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+      {sendTo && (
+        <window.FulfillmentChecklistModal {...sendTo}
+          onCancel={() => setSendTo(null)}
+          onDone={(res) => {
+            const s = sendTo; setSendTo(null);
+            onSetGroupStatus && onSetGroupStatus(s.orders, 'Sent ' + s.assignee);
+            const warn = [res.emailStatus, res.smsStatus].filter(x => x && x !== 'sent');
+            if (warn.length) window.alert(`Saved, but delivery had a problem:\nEmail: ${res.emailStatus}\nSMS: ${res.smsStatus}`);
+          }} />
+      )}
+      <div className="table-wrap">
+        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 0, tableLayout: 'fixed' }}>
+          <colgroup>
+            {colWidths.map((w, i) => <col key={i} style={{ width: w }} />)}
+          </colgroup>
+          <thead>
+            <tr style={{ background: 'rgba(255,255,255,0.03)' }}>
+              {headers.map((h, i) => (
+                <th key={i} style={{
+                  textAlign: 'left', padding: '12px 18px',
+                  fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.6)',
+                  textTransform: 'uppercase', letterSpacing: 0.5,
+                  whiteSpace: 'nowrap',
+                }}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {groups.map(g => {
+              const first = g.orders[0];
+              const c = showClient ? (clientById && clientById[first.client_id]) : client;
+              const totals = computeGroupTotals(g.orders, couponsByCode);
+              const { fulfillment, payment } = readStatuses(first);
+              const sc  = STATUS_COLORS[fulfillment] || STATUS_COLORS.pending;
+              const pc  = STATUS_COLORS[payment]     || STATUS_COLORS.unpaid;
+              const couponLabel = totals.coupon
+                ? `${totals.coupon.kind === 'percent'
+                      ? totals.coupon.amount + '%'
+                      : '$' + totals.coupon.amount} off${totals.coupon.scope === 'retatrutide' ? ' Retatrutide' : ''}`
+                : '';
+              return (
+                <tr key={first.id} style={{ borderTop: '1px solid rgba(255,255,255,0.05)', verticalAlign: 'top' }}>
+                  <td style={{ padding: '14px 18px', color: 'rgba(255,255,255,0.6)', fontSize: 13, whiteSpace: 'nowrap' }}>
+                    {new Date(first.created_at || first.ordered_at).toLocaleDateString()}
+                  </td>
+                  <td style={{ padding: '14px 18px', fontSize: 12.5, color: '#2997ff', fontWeight: 500, whiteSpace: 'nowrap' }}>
+                    {first.order_reference || '—'}
+                  </td>
+                  {showClient && (
+                    <td style={{ padding: '14px 18px', fontSize: 14 }}>
+                      {c ? (
+                        <button onClick={() => onOpenClient && onOpenClient(c)}
+                          style={{ background: 'transparent', border: 'none', color: '#2997ff', cursor: 'pointer', padding: 0, fontSize: 14, fontFamily: 'inherit', textAlign: 'left' }}>
+                          {c.name || c.email}
+                        </button>
+                      ) : (
+                        <span style={{ color: 'rgba(255,255,255,0.4)' }}>Unknown</span>
+                      )}
+                      {c?.email && <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.email}</div>}
+                      {(first.phone_at_order || c?.phone) && (
+                        <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginTop: 2 }}>{first.phone_at_order || c.phone}</div>
+                      )}
+                    </td>
+                  )}
+                  <td style={{ padding: '14px 18px', fontSize: 14 }}>
+                    {first.shipping_method && (
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 8,
+                        background: first.shipping_method.startsWith('Pickup') ? 'rgba(255,159,10,0.12)' : 'rgba(41,151,255,0.12)',
+                        border: '1px solid ' + (first.shipping_method.startsWith('Pickup') ? 'rgba(255,159,10,0.3)' : 'rgba(41,151,255,0.3)'),
+                        color: first.shipping_method.startsWith('Pickup') ? '#ff9f0a' : '#2997ff',
+                        borderRadius: 980, padding: '3px 10px', fontSize: 11.5, fontWeight: 600 }}>
+                        {first.shipping_method}
+                      </div>
+                    )}
+                    {first.shipping_method && (() => {
+                      const sm = first.shipping_method;
+                      const prep = /Premixed/i.test(sm) ? 'Premixed' : /Powder|Lyophil/i.test(sm) ? 'Lyophilized' : sm.startsWith('Pickup') ? 'Prep not chosen' : 'Lyophilized';
+                      const col = prep === 'Premixed' ? '#bf5af2' : prep === 'Lyophilized' ? '#64d2ff' : 'rgba(255,255,255,0.5)';
+                      return (
+                        <div style={{ display: 'inline-flex', alignItems: 'center', marginLeft: 6, marginBottom: 8, borderRadius: 980, padding: '3px 10px', fontSize: 11.5, fontWeight: 600,
+                          color: col, background: 'rgba(255,255,255,0.05)', border: '1px solid ' + (prep === 'Prep not chosen' ? 'rgba(255,255,255,0.15)' : col) }}>{prep}</div>
+                      );
+                    })()}
+                    {g.orders.length > 1 && (
+                      <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 6, fontWeight: 600 }}>
+                        {g.orders.length} items
+                      </div>
+                    )}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      {g.orders.map(o => {
+                        const label = o.product || o.item || '—';
+                        const qty = parseInt(o.quantity ?? o.qty ?? 1, 10) || 1;
+                        const price = priceFromLabel(label);
+                        const matches = totals.coupon && totals.coupon.kind === 'percent' && couponMatchesLabel(totals.coupon, label);
+                        const effPrice = matches
+                          ? Math.max(0, price * (1 - (parseFloat(totals.coupon.amount) || 0) / 100))
+                          : price;
+                        return (
+                          <div key={o.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 13, lineHeight: 1.4 }}>
+                            <span style={{ color: 'rgba(255,255,255,0.85)' }}>
+                              {qty > 1 && <span style={{ color: 'rgba(255,255,255,0.45)', marginRight: 6 }}>{qty}×</span>}
+                              {label}
+                            </span>
+                            <span style={{ whiteSpace: 'nowrap', color: 'rgba(255,255,255,0.7)', fontVariantNumeric: 'tabular-nums' }}>
+                              {matches ? (
+                                <>
+                                  <span style={{ color: 'rgba(255,255,255,0.4)', textDecoration: 'line-through', marginRight: 6 }}>${(price * qty).toFixed(2)}</span>
+                                  <span style={{ color: '#7be39a' }}>${(effPrice * qty).toFixed(2)}</span>
+                                </>
+                              ) : (
+                                <span>${(price * qty).toFixed(2)}</span>
+                              )}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </td>
+                  <td style={{ padding: '14px 18px', fontSize: 13 }}>
+                    {first.payment_method
+                      ? <span className="tag" style={{ background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.85)' }}>{first.payment_method}</span>
+                      : <span style={{ color: 'rgba(255,255,255,0.3)' }}>—</span>}
+                    {first.coupon_code && (
+                      <div style={{ fontSize: 11, color: '#7be39a', marginTop: 6 }}>
+                        coupon: {first.coupon_code}
+                        {couponLabel && (
+                          <div style={{ color: 'rgba(123,227,154,0.7)', marginTop: 2 }}>({couponLabel})</div>
+                        )}
+                      </div>
+                    )}
+                  </td>
+                  <td style={{ padding: '14px 18px', fontSize: 13, color: 'rgba(255,255,255,0.7)' }}>
+                    {first.shipping_method && (
+                      <div style={{ fontWeight: 500, color: 'rgba(255,255,255,0.85)' }}>
+                        {first.shipping_method}
+                        {first.shipping_cost != null && Number(first.shipping_cost) > 0 && (
+                          <span style={{ color: 'rgba(255,255,255,0.5)', marginLeft: 6 }}>+${Number(first.shipping_cost).toFixed(2)}</span>
+                        )}
+                      </div>
+                    )}
+                    {first.shipping_address && (
+                      <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.55)', marginTop: 4, whiteSpace: 'pre-wrap' }}>{first.shipping_address}</div>
+                    )}
+                    {!showClient && (first.phone_at_order && first.phone_at_order !== (client?.phone)) && (
+                      <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)', marginTop: 4 }}>☎ {first.phone_at_order}</div>
+                    )}
+                    {!first.shipping_method && !first.shipping_address && (
+                      <span style={{ color: 'rgba(255,255,255,0.3)' }}>—</span>
+                    )}
+                  </td>
+                  <td style={{ padding: '14px 18px', fontSize: 13, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+                    {totals.discount > 0 && (
+                      <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', textDecoration: 'line-through', marginBottom: 2 }}>
+                        ${totals.original.toFixed(2)}
+                      </div>
+                    )}
+                    <div style={{ fontSize: 15, fontWeight: 600, color: '#fff' }}>
+                      ${totals.total.toFixed(2)}
+                    </div>
+                    {totals.discount > 0 && (
+                      <div style={{ fontSize: 11, color: '#7be39a', marginTop: 2 }}>
+                        −${totals.discount.toFixed(2)} off
+                      </div>
+                    )}
+                    {totals.shipping > 0 && (
+                      <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)', marginTop: 2 }}>
+                        incl. ${totals.shipping.toFixed(2)} ship
+                      </div>
+                    )}
+                  </td>
+                  <td style={{ padding: '14px 18px', fontSize: 13, color: 'rgba(255,255,255,0.55)' }}>
+                    {first.notes || '—'}
+                  </td>
+                  <td style={{ padding: '14px 18px' }}>
+                    <select
+                      value={fulfillment}
+                      onChange={e => pickFulfillment(g, e.target.value, c)}
+                      title="Fulfillment status"
+                      style={{
+                        background: sc.bg, color: sc.fg, fontWeight: 600, fontSize: 12.5,
+                        border: 'none', borderRadius: 980, padding: '5px 26px 5px 12px',
+                        cursor: 'pointer', fontFamily: 'inherit', appearance: 'none',
+                        backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23ffffff' stroke-width='1.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E\")",
+                        backgroundRepeat: 'no-repeat', backgroundPosition: 'right 10px center',
+                      }}>
+                      {FULFILLMENT_OPTIONS.map(s => <option key={s} value={s} style={{ background: '#1a1a1c', color: '#fff' }}>{s}</option>)}
+                    </select>
+                  </td>
+                  <td style={{ padding: '14px 18px' }}>
+                    <select
+                      value={payment}
+                      onChange={e => onSetGroupPaymentStatus && onSetGroupPaymentStatus(g.orders, e.target.value)}
+                      title="Payment status"
+                      style={{
+                        background: pc.bg, color: pc.fg, fontWeight: 600, fontSize: 12.5,
+                        border: 'none', borderRadius: 980, padding: '5px 26px 5px 12px',
+                        cursor: 'pointer', fontFamily: 'inherit', appearance: 'none',
+                        backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23ffffff' stroke-width='1.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E\")",
+                        backgroundRepeat: 'no-repeat', backgroundPosition: 'right 10px center',
+                      }}>
+                      {PAYMENT_OPTIONS.map(s => <option key={s} value={s} style={{ background: '#1a1a1c', color: '#fff' }}>{s}</option>)}
+                    </select>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};
+
+// ─── Login ────────────────────────────────────────────────────────────────────
+const Login = ({ onSignedIn }) => {
+  const [email, setEmail] = React.useState('');
+  const [password, setPassword] = React.useState('');
+  const [error, setError] = React.useState('');
+  const [loading, setLoading] = React.useState(false);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setError(''); setLoading(true);
+    const { data, error: err } = await sb.auth.signInWithPassword({ email, password });
+    setLoading(false);
+    if (err) { setError(err.message || 'Sign-in failed.'); return; }
+    if (!data || !data.user || data.user.role !== 'admin') {
+      await sb.auth.signOut();
+      setError('This account does not have admin access.');
+      return;
+    }
+    onSignedIn(data.user);
+  };
+
+  return (
+    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+      <div style={{ width: '100%', maxWidth: 420 }}>
+        <div style={{ textAlign: 'center', marginBottom: 32 }}>
+          <img src="1_5058098532557259934/PNG/VV/Asset 1@4x.png" alt="PeakForm Bio"
+            style={{ height: 96, width: 'auto' }} />
+          <p style={{ marginTop: 16, fontSize: 13, letterSpacing: 2, color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase' }}>Admin</p>
+        </div>
+        <div className="card">
+          <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div>
+              <label style={{ fontSize: 13, fontWeight: 600, display: 'block', marginBottom: 8 }}>Email</label>
+              <input className="field-input" type="email" required value={email} onChange={e => setEmail(e.target.value)} />
+            </div>
+            <div>
+              <label style={{ fontSize: 13, fontWeight: 600, display: 'block', marginBottom: 8 }}>Password</label>
+              <input className="field-input" type="password" required value={password} onChange={e => setPassword(e.target.value)} />
+            </div>
+            {error && <div style={{ background: 'rgba(255,59,48,0.10)', border: '1px solid rgba(255,59,48,0.3)', borderRadius: 10, padding: '10px 14px', fontSize: 13, color: '#ff453a' }}>{error}</div>}
+            <button type="submit" className="btn-blue" disabled={loading} style={{ marginTop: 8 }}>
+              {loading ? 'Signing in…' : 'Sign In'}
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ─── Client email export ───────────────────────────────────────────────────────
+// Builds a Google Contacts / Gmail–ready CSV of every client that has a valid
+// email and triggers a download. Pure client-side — uses the clients already
+// loaded into the admin, so no backend call or migration is needed.
+//
+// To use the file: Google Contacts → Import → select this CSV. The contacts can
+// then be added to a label/group and dropped into Bcc when composing in Gmail.
+function exportClientsCsv(clients) {
+  // Keep only rows with a plausible email, de-duped by lowercased address.
+  const seen = new Set();
+  const rows = (clients || []).filter(c => {
+    const e = (c.email || '').trim().toLowerCase();
+    if (!e || !e.includes('@') || seen.has(e)) return false;
+    seen.add(e);
+    return true;
+  });
+
+  // CSV field escaping per RFC 4180 — wrap in quotes if it contains a comma,
+  // quote, or newline, and double any embedded quotes.
+  const esc = (v) => {
+    const s = String(v == null ? '' : v);
+    return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+
+  // Google Contacts recognizes these exact column headers.
+  const header = ['Name', 'E-mail 1 - Value', 'Phone 1 - Value'];
+  const lines = [header.join(',')];
+  for (const c of rows) {
+    lines.push([esc(c.name || c.email), esc(c.email), esc(c.phone || '')].join(','));
+  }
+  // \r\n line endings + a UTF-8 BOM so Excel/Sheets read it cleanly too.
+  const csv = '\uFEFF' + lines.join('\r\n');
+
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'peakform-clients-' + new Date().toISOString().slice(0, 10) + '.csv';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return rows.length;
+}
+
+// ─── Clients List ─────────────────────────────────────────────────────────────
+const ClientsList = ({ clients, onSelect, onEdit, onRefresh }) => {
+  const [showAdd, setShowAdd] = React.useState(false);
+  const [form, setForm] = React.useState({ name: '', email: '', phone: '' });
+  const [busy, setBusy] = React.useState(false);
+  const [msg, setMsg] = React.useState('');
+  const [savingPricelist, setSavingPricelist] = React.useState(null); // client id mid-save
+  const [pickupEditorId, setPickupEditorId] = React.useState(null);
+  const [savingPickup, setSavingPickup] = React.useState(null);
+  const [savingStatus, setSavingStatus] = React.useState(null);
+  const [exportMsg, setExportMsg] = React.useState('');
+
+  // Available pricelist tiers (standard, wholesale, …). Falls back to a
+  // hard-coded pair if pricelists.js hasn't loaded for any reason.
+  // Regular clients only ever get Wholesale here — Telegram is a distinct
+  // storefront tier assigned automatically to that channel, not picked per
+  // client on this screen.
+  const pricelistOptions = ((typeof window.getPricelistOptions === 'function')
+    ? window.getPricelistOptions()
+    : [{ value: 'wholesale', label: 'Wholesale' }, { value: 'telegram', label: 'Telegram' }]
+  ).filter(o => o.value !== 'telegram');
+
+  const updatePricelist = async (client, key) => {
+    setSavingPricelist(client.id);
+    const { error } = await sb.from('clients').update({ pricelist: key }).eq('id', client.id);
+    setSavingPricelist(null);
+    if (error) {
+      alert('Failed to update pricelist: ' + error.message);
+      return;
+    }
+    // Mutate locally so the dropdown reflects the new value without a full refetch.
+    client.pricelist = key;
+    onRefresh && onRefresh();
+  };
+
+  const updateStatus = async (client, status) => {
+    if (status === 'disabled' && !confirm(`Disable ${client.name || client.email}? They'll be signed out and won't be able to log in until you set them back to Active.`)) return;
+    setSavingStatus(client.id);
+    const { error } = await sb.from('clients').update({ status }).eq('id', client.id);
+    setSavingStatus(null);
+    if (error) { alert('Failed to update status: ' + error.message); return; }
+    client.status = status;
+    onRefresh && onRefresh();
+  };
+
+  // A client's pickup_locations is null ("use site defaults") until an admin
+  // narrows it to a specific array of allowed location keys.
+  const PICKUP_KEYS = [
+    { key: 'sanJose', label: 'San Jose' },
+    { key: 'morganHill', label: 'Morgan Hill' },
+    { key: 'mountainView', label: 'Mountain View' },
+  ];
+  const clientPickupSet = (client) => Array.isArray(client.pickup_locations)
+    ? new Set(client.pickup_locations) : null; // null = no override, all site-enabled locations apply
+  const togglePickup = async (client, key) => {
+    const current = clientPickupSet(client) || new Set(PICKUP_KEYS.map(p => p.key));
+    current.has(key) ? current.delete(key) : current.add(key);
+    setSavingPickup(client.id);
+    const { error } = await sb.from('clients').update({ pickup_locations: Array.from(current) }).eq('id', client.id);
+    setSavingPickup(null);
+    if (error) { alert('Failed to update pickup options: ' + error.message); return; }
+    client.pickup_locations = Array.from(current);
+    onRefresh && onRefresh();
+  };
+  const resetPickup = async (client) => {
+    setSavingPickup(client.id);
+    const { error } = await sb.from('clients').update({ pickup_locations: null }).eq('id', client.id);
+    setSavingPickup(null);
+    if (error) { alert('Failed to reset pickup options: ' + error.message); return; }
+    client.pickup_locations = null;
+    onRefresh && onRefresh();
+  };
+
+  const addClient = async (e) => {
+    e.preventDefault();
+    setBusy(true); setMsg('');
+    const { error } = await sb.from('clients').insert({
+      name: form.name, email: form.email, phone: form.phone, status: 'active',
+    });
+    setBusy(false);
+    if (error) { setMsg('Error: ' + error.message); return; }
+    setMsg('Client record created. Now invite them via Supabase Auth → Users → "Invite user".');
+    setForm({ name: '', email: '', phone: '' });
+    onRefresh();
+  };
+
+  return (
+    <div className="fade-in">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24, gap: 12, flexWrap: 'wrap' }}>
+        <h2 style={{ fontSize: 28, fontWeight: 600, letterSpacing: '-0.025em' }}>Clients</h2>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          {exportMsg && <span style={{ fontSize: 13, color: exportMsg.startsWith('No') ? 'rgba(255,255,255,0.5)' : '#34c759' }}>{exportMsg}</span>}
+          <button className="btn-ghost"
+            title="Download all client emails as a Gmail / Google Contacts–ready CSV"
+            onClick={() => {
+              const n = exportClientsCsv(clients);
+              setExportMsg(n ? ('Downloaded ' + n + ' email' + (n === 1 ? '' : 's') + '.') : 'No client emails to export.');
+              setTimeout(() => setExportMsg(''), 4000);
+            }}>Export Emails (CSV)</button>
+          <button className="btn-blue" onClick={() => setShowAdd(s => !s)}>{showAdd ? 'Done' : '+ Onboard Client'}</button>
+        </div>
+      </div>
+
+      {showAdd && window.ClientInvite && (
+        <window.ClientInvite sb={sb} onInvited={() => { onRefresh(); }}
+          onCancel={() => setShowAdd(false)} />
+      )}
+
+      {showAdd && !window.ClientInvite && (
+        <div className="card" style={{ marginBottom: 24 }}>
+          <form onSubmit={addClient} style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 12 }}>
+            <input className="field-input" placeholder="Full name" required value={form.name} onChange={e => setForm({...form, name: e.target.value})} />
+            <input className="field-input" type="email" placeholder="Email" required value={form.email} onChange={e => setForm({...form, email: e.target.value})} />
+            <input className="field-input" placeholder="Phone (optional)" value={form.phone} onChange={e => setForm({...form, phone: e.target.value})} />
+            <button type="submit" className="btn-blue" disabled={busy} style={{ gridColumn: 'span 3' }}>
+              {busy ? 'Creating…' : 'Create Client Record'}
+            </button>
+            {msg && <div style={{ gridColumn: 'span 3', fontSize: 13, color: msg.startsWith('Error') ? '#ff453a' : '#34c759' }}>{msg}</div>}
+          </form>
+        </div>
+      )}
+
+      <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+        <div className="table-wrap">
+        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <thead>
+            <tr style={{ background: 'rgba(255,255,255,0.03)' }}>
+              <th style={{ textAlign: 'left', padding: '14px 20px', fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.6)', textTransform: 'uppercase', letterSpacing: 0.5 }}>Name</th>
+              <th style={{ textAlign: 'left', padding: '14px 20px', fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.6)', textTransform: 'uppercase', letterSpacing: 0.5 }}>Email</th>
+              <th style={{ textAlign: 'left', padding: '14px 20px', fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.6)', textTransform: 'uppercase', letterSpacing: 0.5 }}>Phone</th>
+              <th style={{ textAlign: 'left', padding: '14px 20px', fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.6)', textTransform: 'uppercase', letterSpacing: 0.5 }}>Pricelist</th>
+              <th style={{ textAlign: 'left', padding: '14px 20px', fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.6)', textTransform: 'uppercase', letterSpacing: 0.5 }}>Portal</th>
+              <th style={{ textAlign: 'left', padding: '14px 20px', fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.6)', textTransform: 'uppercase', letterSpacing: 0.5 }}>Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {clients.length === 0 && (
+              <tr><td colSpan={7} style={{ padding: 32, textAlign: 'center', color: 'rgba(255,255,255,0.4)' }}>No clients yet.</td></tr>
+            )}
+            {clients.map(c => (
+              <tr key={c.id} style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+                <td style={{ padding: '16px 20px', fontWeight: 500 }}>{c.name}</td>
+                <td style={{ padding: '16px 20px', color: 'rgba(255,255,255,0.7)' }}>{c.email}</td>
+                <td style={{ padding: '16px 20px', color: 'rgba(255,255,255,0.7)' }}>{c.phone || '—'}</td>
+                <td style={{ padding: '12px 16px' }}>
+                  <select
+                    value={c.pricelist || 'wholesale'}
+                    disabled={savingPricelist === c.id}
+                    onChange={(e) => updatePricelist(c, e.target.value)}
+                    onClick={(e) => e.stopPropagation()}
+                    title="Change this client's pricelist tier"
+                    style={{
+                      background: 'rgba(255,255,255,0.06)',
+                      color: '#fff',
+                      border: '1px solid rgba(255,255,255,0.10)',
+                      borderRadius: 8,
+                      padding: '6px 28px 6px 10px',
+                      fontSize: 13,
+                      fontFamily: 'inherit',
+                      cursor: savingPricelist === c.id ? 'wait' : 'pointer',
+                      opacity: savingPricelist === c.id ? 0.6 : 1,
+                      appearance: 'none',
+                      backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23ffffff' stroke-width='1.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E\")",
+                      backgroundRepeat: 'no-repeat',
+                      backgroundPosition: 'right 10px center',
+                      minWidth: 120,
+                    }}>
+                    {pricelistOptions.map(opt => (
+                      <option key={opt.value} value={opt.value} style={{ background: '#1a1a1c', color: '#fff' }}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <div style={{ position: 'relative', display: 'inline-block', marginLeft: 8 }}>
+                    <button
+                      onClick={(e) => { e.stopPropagation(); setPickupEditorId(pickupEditorId === c.id ? null : c.id); }}
+                      title="Choose which pickup locations this client can use"
+                      style={{
+                        background: 'rgba(255,255,255,0.06)', color: '#fff',
+                        border: '1px solid rgba(255,255,255,0.10)', borderRadius: 8,
+                        padding: '6px 10px', fontSize: 13, fontFamily: 'inherit', cursor: 'pointer',
+                      }}>
+                      Pickup{clientPickupSet(c) ? ' •' : ''}
+                    </button>
+                    {pickupEditorId === c.id && (
+                      <div onClick={(e) => e.stopPropagation()} style={{
+                        position: 'absolute', top: '110%', left: 0, zIndex: 40,
+                        background: '#1a1a1c', border: '1px solid rgba(255,255,255,0.12)',
+                        borderRadius: 10, padding: 14, minWidth: 200,
+                        boxShadow: '0 8px 24px rgba(0,0,0,0.5)',
+                      }}>
+                        <div style={{ fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.45)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 10 }}>
+                          Pickup options for {c.name}
+                        </div>
+                        {PICKUP_KEYS.map(p => {
+                          const set = clientPickupSet(c) || new Set(PICKUP_KEYS.map(k => k.key));
+                          const on = set.has(p.key);
+                          return (
+                            <label key={p.key} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 0', fontSize: 13, color: '#f5f5f7', cursor: savingPickup === c.id ? 'wait' : 'pointer' }}>
+                              <input type="checkbox" checked={on} disabled={savingPickup === c.id}
+                                onChange={() => togglePickup(c, p.key)}
+                                style={{ accentColor: '#2997ff' }} />
+                              {p.label}
+                            </label>
+                          );
+                        })}
+                        {clientPickupSet(c) && (
+                          <button onClick={() => resetPickup(c)} disabled={savingPickup === c.id}
+                            style={{ marginTop: 10, background: 'none', border: 'none', color: '#2997ff', fontSize: 12, cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}>
+                            Reset to site defaults
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </td>
+                <td style={{ padding: '12px 16px' }}>
+                  {window.PortalAccessCell
+                    ? <window.PortalAccessCell sb={sb} client={c} onChanged={(u) => { Object.assign(c, u); onRefresh && onRefresh(); }} />
+                    : '—'}
+                </td>
+                <td style={{ padding: '16px 20px' }}>
+                  {(() => {
+                    const s = c.status || 'active';
+                    const tone = s === 'disabled' ? { bg: 'rgba(255,69,58,0.14)', fg: '#ff453a' }
+                      : s === 'restricted' ? { bg: 'rgba(255,159,10,0.14)', fg: '#ff9f0a' }
+                      : s === 'active' ? { bg: 'rgba(52,199,89,0.14)', fg: '#34c759' }
+                      : { bg: 'rgba(255,255,255,0.08)', fg: 'rgba(255,255,255,0.7)' };
+                    return (
+                      <select value={s} disabled={savingStatus === c.id}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) => updateStatus(c, e.target.value)}
+                        title="Active: full access. Restricted: can log in but can't order. Disabled: can't log in."
+                        style={{ background: tone.bg, color: tone.fg, border: 'none', borderRadius: 980, padding: '5px 12px',
+                          fontSize: 12, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', appearance: 'none', textTransform: 'capitalize' }}>
+                        {s === 'invited' && <option value="invited" style={{ background: '#1a1a1c', color: '#fff' }}>Invited</option>}
+                        <option value="active" style={{ background: '#1a1a1c', color: '#fff' }}>Active</option>
+                        <option value="restricted" style={{ background: '#1a1a1c', color: '#fff' }}>Restricted</option>
+                        <option value="disabled" style={{ background: '#1a1a1c', color: '#fff' }}>Disabled</option>
+                      </select>
+                    );
+                  })()}
+                </td>
+                <td style={{ padding: '16px 20px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                  <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                    <button className="btn-ghost" onClick={() => onEdit(c, 'workout')} style={{ padding: '7px 12px', fontSize: 12 }}>Edit Workout</button>
+                    <button className="btn-ghost" onClick={() => onEdit(c, 'nutrition')} style={{ padding: '7px 12px', fontSize: 12 }}>Edit Nutrition</button>
+                    <button className="btn-ghost" onClick={() => onSelect(c)} style={{ padding: '7px 12px', fontSize: 12 }}>Manage →</button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ─── Client Detail ────────────────────────────────────────────────────────────
+const ClientDetail = ({ client, onBack, onEdit, onMealPlan }) => {
+  const [tab, setTab] = React.useState('profile');
+  const [orders, setOrders] = React.useState([]);
+  const [coupons, setCoupons] = React.useState([]);
+  const [nutrition, setNutrition] = React.useState('');
+  const [workout, setWorkout] = React.useState('');
+  const [bloodwork, setBloodwork] = React.useState([]);
+  const [saveMsg, setSaveMsg] = React.useState('');
+
+  // Coupons keyed by lowercased code, for fast lookup when computing discounted
+  // order totals on the invoicing view.
+  const couponsByCode = React.useMemo(() => {
+    const m = {};
+    (coupons || []).forEach(c => { if (c.code) m[String(c.code).toLowerCase()] = c; });
+    return m;
+  }, [coupons]);
+
+  React.useEffect(() => {
+    (async () => {
+      // The orders table has lived under two schemas (item/qty vs product/quantity,
+      // created_at vs ordered_at). Pull * and let render-side normalize, and sort in JS
+      // so a missing timestamp column doesn't fail the query.
+      const { data: ords } = await sb.from('orders').select('*').eq('client_id', client.id);
+      const sorted = (ords || []).slice().sort((a, b) => {
+        const ta = new Date(a.created_at || a.ordered_at || 0).getTime();
+        const tb = new Date(b.created_at || b.ordered_at || 0).getTime();
+        return tb - ta;
+      });
+      setOrders(sorted);
+      const { data: np } = await sb.from('nutrition_plans').select('*').eq('client_id', client.id).maybeSingle();
+      setNutrition(np?.content || '');
+      const { data: wp } = await sb.from('workout_plans').select('*').eq('client_id', client.id).maybeSingle();
+      setWorkout(wp?.content || '');
+      const { data: bw } = await sb.from('bloodwork_files').select('*').eq('client_id', client.id).order('uploaded_at', { ascending: false });
+      setBloodwork(bw || []);
+      // Coupons drive the discounted-price column. Inactive ones still get
+      // pulled in because historical orders may reference codes that have
+      // since been disabled.
+      const { data: cps } = await sb.from('coupons').select('*');
+      setCoupons(cps || []);
+    })();
+  }, [client.id]);
+
+  // ─── Status updates ────────────────────────────────────────────────────
+  // We split the single legacy `status` field into two independent dropdowns:
+  // one for fulfillment (status), one for payment (payment_status, added by
+  // migration 2026_payment_status.sql). When a group of orders share a
+  // checkout, both updates fan out to every row in the group so they stay
+  // in lock-step.
+  const setOrderStatus = async (id, status) => {
+    await sb.from('orders').update({ status }).eq('id', id);
+    setOrders(o => o.map(x => x.id === id ? {...x, status} : x));
+    if (status === 'completed') {
+      const target = orders.find(x => x.id === id);
+      if (target) {
+        const res = await decrementInventoryForOrder(target);
+        if (!res.ok) console.warn('Inventory decrement failed:', res.error);
+      }
+    }
+    if (status === 'cancelled' && typeof window.restockInventoryForOrder === 'function') {
+      const target = orders.find(x => x.id === id);
+      if (target) {
+        const res = await window.restockInventoryForOrder(target);
+        if (!res.ok) console.warn('Inventory restock failed:', res.error);
+      }
+    }
+  };
+  const setOrderPaymentStatus = async (id, payment_status) => {
+    // Empty string in the <select> maps to 'unpaid' = null in the DB.
+    const val = payment_status && payment_status !== 'unpaid' ? payment_status : null;
+    const { error } = await sb.from('orders').update({ payment_status: val }).eq('id', id);
+    if (error && /column .* does not exist/i.test(error.message || '')) {
+      // Migration not yet applied — fall back to legacy behavior so the UI
+      // doesn't break. Stuff 'paid'/'invoiced' back into `status`.
+      if (val) await sb.from('orders').update({ status: val }).eq('id', id);
+    }
+    setOrders(o => o.map(x => x.id === id ? { ...x, payment_status: val } : x));
+  };
+  const setGroupStatus = async (groupOrdersList, status) => {
+    await Promise.all(groupOrdersList.map(o => setOrderStatus(o.id, status)));
+  };
+  const setGroupPaymentStatus = async (groupOrdersList, payment_status) => {
+    await Promise.all(groupOrdersList.map(o => setOrderPaymentStatus(o.id, payment_status)));
+  };
+
+  const savePlan = async (kind) => {
+    const table = kind === 'nutrition' ? 'nutrition_plans' : 'workout_plans';
+    const content = kind === 'nutrition' ? nutrition : workout;
+    const { error } = await sb.from(table).upsert({ client_id: client.id, content, updated_at: new Date().toISOString() }, { onConflict: 'client_id' });
+    if (error) { setSaveMsg('Error: ' + error.message); return; }
+    setSaveMsg('Saved.');
+    setTimeout(() => setSaveMsg(''), 2000);
+  };
+
+  const deleteClient = async () => {
+    const ok = window.confirm(
+      `Delete ${client.name || client.email}?\n\n` +
+      `This removes the client record and all of their plans, orders, weigh-ins, and bloodwork.\n\n` +
+      `Note: their auth login (if any) lives in Supabase Auth and must be removed there separately.`
+    );
+    if (!ok) return;
+    const { error } = await sb.from('clients').delete().eq('id', client.id);
+    if (error) { window.alert('Delete failed: ' + error.message); return; }
+    onBack();
+  };
+
+  return (
+    <div className="fade-in">
+      <button className="btn-ghost" onClick={onBack} style={{ marginBottom: 20 }}>← All clients</button>
+      <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', flexWrap:'wrap', gap:12, marginBottom: 4 }}>
+        <div>
+          <h2 style={{ fontSize: 28, fontWeight: 600, letterSpacing: '-0.025em' }}>{client.name}</h2>
+          <p style={{ color: 'rgba(255,255,255,0.5)', marginTop: 4, fontSize: 14 }}>{client.email} · {client.phone || 'no phone'}</p>
+        </div>
+        <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
+          <button className="btn-ghost" onClick={()=>onEdit && onEdit(client,'workout')}>Edit Workout</button>
+          <button className="btn-ghost" onClick={()=>onEdit && onEdit(client,'nutrition')}>Edit Nutrition</button>
+          <button className="btn-ghost" onClick={()=>onMealPlan && onMealPlan(client)}>Edit Meal Plan</button>
+          <button className="btn-ghost" onClick={deleteClient}
+            style={{ color: '#ff453a', borderColor: 'rgba(255,69,58,0.3)' }}>Delete client</button>
+        </div>
+      </div>
+      <div style={{ marginBottom: 24 }} />
+
+      <div style={{ display: 'flex', gap: 4, marginBottom: 20, borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+        {['profile','orders','nutrition','workout','weigh-in','bloodwork'].map(t => (
+          <button key={t} onClick={() => setTab(t)}
+            style={{ background: 'transparent', border: 'none', color: tab === t ? '#fff' : 'rgba(255,255,255,0.5)',
+              padding: '10px 16px', fontSize: 14, fontWeight: tab === t ? 600 : 400, cursor: 'pointer',
+              borderBottom: tab === t ? '2px solid #2997ff' : '2px solid transparent',
+              textTransform: 'capitalize' }}>{t}</button>
+        ))}
+      </div>
+
+      {tab === 'profile' && window.ProfileEditor && (
+        <window.ProfileEditor sb={sb} client={client}
+          onSaved={(updated) => { Object.assign(client, updated); }} />
+      )}
+
+      {tab === 'orders' && (
+        <OrdersTable
+          orders={(orders || []).filter(o => readStatuses(o).fulfillment !== 'cancelled')}
+          couponsByCode={couponsByCode}
+          showClient={false}
+          client={client}
+          onSetGroupStatus={setGroupStatus}
+          onSetGroupPaymentStatus={setGroupPaymentStatus} />
+      )}
+
+      {(tab === 'nutrition' || tab === 'workout') && (
+        <div className="card">
+          <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.5)', marginBottom: 12 }}>
+            Edit the {tab} plan below. The client sees this in their portal immediately after saving.
+          </p>
+          <textarea className="field-input"
+            placeholder={tab === 'nutrition' ? 'Daily targets, meal structure, supplements...' : 'Weekly schedule, exercises, sets/reps...'}
+            value={tab === 'nutrition' ? nutrition : workout}
+            onChange={e => tab === 'nutrition' ? setNutrition(e.target.value) : setWorkout(e.target.value)}
+            style={{ minHeight: 320 }} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16 }}>
+            <button className="btn-blue" onClick={() => savePlan(tab)}>Save Plan</button>
+            {saveMsg && <span style={{ fontSize: 13, color: saveMsg.startsWith('Error') ? '#ff453a' : '#34c759' }}>{saveMsg}</span>}
+          </div>
+        </div>
+      )}
+
+      {tab === 'weigh-in' && (
+        <WeighIn sb={sb} userId={client.id} readOnly={true} clientName={client.name} />
+      )}
+
+      {tab === 'bloodwork' && (
+        <div className="card">
+          <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.5)', marginBottom: 16 }}>
+            Files the client has uploaded. ({bloodwork.length})
+          </p>
+          {bloodwork.length === 0 && <p style={{ color: 'rgba(255,255,255,0.4)' }}>No bloodwork files yet.</p>}
+          {bloodwork.map(f => (
+            <div key={f.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid rgba(255,255,255,0.05)', fontSize: 14 }}>
+              <span>{f.file_name}</span>
+              <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: 13 }}>{new Date(f.uploaded_at).toLocaleDateString()}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ─── All Orders (global) ──────────────────────────────────────────────────────
+const AllOrders = ({ clients, onOpenClient, onBack }) => {
+  const [orders, setOrders] = React.useState(null); // null = loading
+  const [backups, setBackups] = React.useState([]);
+  const [restoring, setRestoring] = React.useState(null);
+  const loadBackups = React.useCallback(async () => {
+    try {
+      const r = await fetch('/api/admin/order-backups', { headers: { Authorization: 'Bearer ' + localStorage.getItem('_pfb_token') } });
+      if (r.ok) setBackups(await r.json());
+    } catch (e) {}
+  }, []);
+  React.useEffect(() => { loadBackups(); }, [loadBackups]);
+  const restoreBackup = async (b) => {
+    setRestoring(b.id);
+    const p = b.payload || {};
+    const clientId = p.client_id || ((clients || []).find(c => (c.email || '').toLowerCase() === String(p.client_email || '').toLowerCase()) || {}).id;
+    if (!clientId) { alert('Could not match this order to a client (' + (p.client_email || 'no email') + ').'); setRestoring(null); return; }
+    const rows = (p.rows && p.rows.length ? p.rows : (p.cart || []).map(it => ({ ...(p.order || {}), product: it.label, quantity: it.qty })));
+    let failed = '';
+    for (const row of rows) {
+      const { error } = await sb.from('orders').insert({ ...row, client_id: clientId });
+      if (error) { failed = error.message; break; }
+    }
+    if (failed) { alert('Restore failed: ' + failed); setRestoring(null); return; }
+    await fetch('/api/admin/order-backups/' + b.id + '/restored', { method: 'POST', headers: { Authorization: 'Bearer ' + localStorage.getItem('_pfb_token') } });
+    setRestoring(null); loadBackups(); load();
+  };
+  const dismissBackup = async (b) => {
+    if (!confirm('Dismiss this unsaved order without restoring it?')) return;
+    await fetch('/api/admin/order-backups/' + b.id + '/restored', { method: 'POST', headers: { Authorization: 'Bearer ' + localStorage.getItem('_pfb_token') } });
+    loadBackups();
+  };
+  const [coupons, setCoupons] = React.useState([]);
+  const [statusFilter, setStatusFilter] = React.useState('all');
+  const [query, setQuery] = React.useState('');
+
+  const clientById = React.useMemo(() => {
+    const m = {};
+    (clients || []).forEach(c => { m[c.id] = c; });
+    return m;
+  }, [clients]);
+
+  const couponsByCode = React.useMemo(() => {
+    const m = {};
+    (coupons || []).forEach(c => { if (c.code) m[String(c.code).toLowerCase()] = c; });
+    return m;
+  }, [coupons]);
+
+  const load = React.useCallback(async () => {
+    setOrders(null);
+    const { data, error } = await sb.from('orders').select('*');
+    if (error) {
+      console.error('Failed to load orders:', error);
+      setOrders([]);
+      return;
+    }
+    const sorted = (data || []).slice().sort((a, b) => {
+      const ta = new Date(a.created_at || a.ordered_at || 0).getTime();
+      const tb = new Date(b.created_at || b.ordered_at || 0).getTime();
+      return tb - ta;
+    });
+    setOrders(sorted);
+    // Coupons (active + historic) for discount lookup.
+    const { data: cps } = await sb.from('coupons').select('*');
+    setCoupons(cps || []);
+  }, []);
+
+  React.useEffect(() => { load(); }, [load]);
+
+  // Update fulfillment status on a single order.
+  const setOrderStatus = async (id, status) => {
+    await sb.from('orders').update({ status }).eq('id', id);
+    setOrders(o => (o || []).map(x => x.id === id ? { ...x, status } : x));
+    if (status === 'completed') {
+      const target = (orders || []).find(x => x.id === id);
+      if (target) {
+        const res = await decrementInventoryForOrder(target);
+        if (!res.ok) console.warn('Inventory decrement failed:', res.error);
+      }
+    }
+    if (status === 'cancelled' && typeof window.restockInventoryForOrder === 'function') {
+      const target = (orders || []).find(x => x.id === id);
+      if (target) {
+        const res = await window.restockInventoryForOrder(target);
+        if (!res.ok) console.warn('Inventory restock failed:', res.error);
+      }
+    }
+  };
+  // Update payment status on a single order. Falls back to legacy `status`
+  // column if the 2026_payment_status migration hasn't been applied yet.
+  const setOrderPaymentStatus = async (id, payment_status) => {
+    const val = payment_status && payment_status !== 'unpaid' ? payment_status : null;
+    const { error } = await sb.from('orders').update({ payment_status: val }).eq('id', id);
+    if (error && /column .* does not exist/i.test(error.message || '')) {
+      if (val) await sb.from('orders').update({ status: val }).eq('id', id);
+    }
+    setOrders(o => (o || []).map(x => x.id === id ? { ...x, payment_status: val } : x));
+  };
+  const setGroupStatus = async (groupOrdersList, status) => {
+    await Promise.all(groupOrdersList.map(o => setOrderStatus(o.id, status)));
+  };
+  const setGroupPaymentStatus = async (groupOrdersList, payment_status) => {
+    await Promise.all(groupOrdersList.map(o => setOrderPaymentStatus(o.id, payment_status)));
+  };
+
+  // Filter chips understand both fulfillment values AND payment values
+  // (invoiced/paid). For payment ones, we match against the derived payment
+  // status (handles legacy rows where 'paid' was stored in `status`).
+  const filtered = React.useMemo(() => {
+    if (!orders) return [];
+    const q = query.trim().toLowerCase();
+    return orders.filter(o => {
+      const { fulfillment, payment } = readStatuses(o);
+      // Hide cancelled by default. They only appear when the user explicitly
+      // clicks the "cancelled" filter chip.
+      if (statusFilter !== 'cancelled' && fulfillment === 'cancelled') return false;
+      if (statusFilter !== 'all') {
+        if (statusFilter === 'invoiced' || statusFilter === 'paid') {
+          if (payment !== statusFilter) return false;
+        } else {
+          if (fulfillment !== statusFilter) return false;
+        }
+      }
+      if (!q) return true;
+      const c = clientById[o.client_id];
+      const blob = [
+        o.item, o.product, o.notes, o.coupon_code, o.order_reference,
+        c?.name, c?.email, c?.phone,
+      ].filter(Boolean).join(' ').toLowerCase();
+      return blob.includes(q);
+    });
+  }, [orders, statusFilter, query, clientById]);
+
+  const counts = React.useMemo(() => {
+    const c = { all: 0 };
+    STATUS_OPTIONS.forEach(s => { c[s] = 0; });
+    (orders || []).forEach(o => {
+      c.all += 1;
+      const { fulfillment, payment } = readStatuses(o);
+      if (c[fulfillment] !== undefined) c[fulfillment] += 1;
+      if (fulfillment !== 'cancelled' && payment !== 'unpaid' && c[payment] !== undefined) c[payment] += 1;
+    });
+    return c;
+  }, [orders]);
+
+  return (
+    <div className="fade-in">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12, marginBottom: 24 }}>
+        <div>
+          <h2 style={{ fontSize: 28, fontWeight: 600, letterSpacing: '-0.025em' }}>All Orders</h2>
+          <p style={{ fontSize: 14, color: 'rgba(255,255,255,0.5)', marginTop: 4 }}>
+            Every order across all clients, newest first.
+          </p>
+        </div>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button className="btn-ghost" onClick={() => { load(); loadBackups(); }}>Refresh</button>
+          <button className="btn-ghost" onClick={onBack}>← Clients</button>
+        </div>
+      </div>
+
+      {backups.length > 0 && (
+        <div className="card" style={{ marginBottom: 20, borderColor: 'rgba(255,69,58,0.4)', background: 'rgba(255,69,58,0.06)' }}>
+          <div style={{ fontSize: 15, fontWeight: 600, color: '#ff6b6b', marginBottom: 4 }}>{backups.length} order{backups.length > 1 ? 's' : ''} didn't save to the website</div>
+          <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.6)', marginBottom: 14 }}>You got the email for these, but the save failed. Restore adds them to your orders list.</p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {backups.map(b => {
+              const p = b.payload || {};
+              return (
+                <div key={b.id} style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', padding: '12px 14px', borderRadius: 10, background: 'rgba(0,0,0,0.25)', border: '1px solid rgba(255,255,255,0.06)' }}>
+                  <div style={{ flex: '1 1 280px', minWidth: 0 }}>
+                    <div style={{ fontSize: 14, fontWeight: 600 }}>{b.reference || '—'} · {p.client_name || p.client_email || 'Unknown client'}</div>
+                    <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.65)', marginTop: 2 }}>{(p.cart || []).map(it => `${it.qty}× ${it.label}`).join(', ')}</div>
+                    <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginTop: 2 }}>{new Date(b.created_at).toLocaleString()} · Reason: {b.error || 'unknown'}</div>
+                  </div>
+                  <button className="btn-primary" disabled={restoring === b.id} onClick={() => restoreBackup(b)}>{restoring === b.id ? 'Restoring…' : 'Restore'}</button>
+                  <button className="btn-ghost" onClick={() => dismissBackup(b)}>Dismiss</button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', marginBottom: 20 }}>
+        <input
+          className="field-input"
+          placeholder="Search by client, product, notes…"
+          value={query}
+          onChange={e => setQuery(e.target.value)}
+          style={{ flex: '1 1 280px', maxWidth: 420 }} />
+        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+          {['all', ...STATUS_OPTIONS].map(s => {
+            const active = statusFilter === s;
+            return (
+              <button key={s} onClick={() => setStatusFilter(s)}
+                style={{
+                  background: active ? 'rgba(41,151,255,0.18)' : 'rgba(255,255,255,0.04)',
+                  color: active ? '#2997ff' : 'rgba(255,255,255,0.7)',
+                  border: '1px solid ' + (active ? 'rgba(41,151,255,0.45)' : 'rgba(255,255,255,0.08)'),
+                  borderRadius: 980, padding: '7px 14px', fontSize: 13, cursor: 'pointer',
+                  textTransform: 'capitalize', fontWeight: active ? 600 : 400,
+                }}>
+                {s} <span style={{ color: 'rgba(255,255,255,0.4)', marginLeft: 4 }}>{counts[s] ?? 0}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {orders === null && (
+        <div className="card" style={{ padding: 32, color: 'rgba(255,255,255,0.5)', textAlign: 'center' }}>Loading…</div>
+      )}
+      {orders !== null && filtered.length === 0 && (
+        <div className="card" style={{ padding: 32, color: 'rgba(255,255,255,0.4)', textAlign: 'center' }}>
+          {orders.length === 0
+            ? 'No orders yet. When clients check out, orders will appear here.'
+            : 'No orders match this filter.'}
+        </div>
+      )}
+      {filtered.length > 0 && (
+        <OrdersTable
+          orders={filtered}
+          couponsByCode={couponsByCode}
+          showClient={true}
+          clientById={clientById}
+          onOpenClient={onOpenClient}
+          onSetGroupStatus={setGroupStatus}
+          onSetGroupPaymentStatus={setGroupPaymentStatus} />
+      )}
+    </div>
+  );
+};
+
+// ─── Group Buy Settings ───────────────────────────────────────────────────────
+const PickupSettings = ({ onBack }) => {
+  const [cfg, setCfg] = React.useState(window.PICKUP_SETTINGS_DEFAULT);
+  const [loading, setLoading] = React.useState(true);
+  const [saving, setSaving] = React.useState(false);
+  const [saved, setSaved] = React.useState(false);
+  const [error, setError] = React.useState('');
+
+  React.useEffect(() => { window.loadPickupSettings(sb).then(s => { setCfg(s); setLoading(false); }); }, []);
+
+  const save = async () => {
+    setError('');
+    if (cfg.mountainView.enabled && (!cfg.mountainView.address.trim() || !cfg.mountainView.hours.trim())) {
+      setError('Add an address and pickup hours for Mountain View before enabling it.');
+      return;
+    }
+    setSaving(true);
+    const { error: err } = await window.savePickupSettings(sb, cfg);
+    setSaving(false);
+    if (err) { setError('Could not save. Try again.'); return; }
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
+  };
+
+  const labelStyle = { fontSize: 13, fontWeight: 600, color: 'rgba(255,255,255,0.65)', display: 'block', marginBottom: 8 };
+  const rowStyle = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, padding: '16px 0', borderBottom: '1px solid rgba(255,255,255,0.07)' };
+  const Toggle = ({ on, onChange }) => (
+    <button type="button" onClick={() => onChange(!on)} style={{
+      width: 44, height: 26, borderRadius: 980, border: 'none', cursor: 'pointer', position: 'relative',
+      background: on ? '#2997ff' : 'rgba(255,255,255,0.15)', transition: 'background 0.15s', flexShrink: 0,
+    }}>
+      <span style={{
+        position: 'absolute', top: 3, left: on ? 21 : 3, width: 20, height: 20, borderRadius: '50%',
+        background: '#fff', transition: 'left 0.15s',
+      }} />
+    </button>
+  );
+
+  return (
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 28 }}>
+        <button className="btn-ghost" onClick={onBack}>← Back</button>
+        <h2 style={{ fontSize: 22, fontWeight: 600, color: '#f5f5f7', letterSpacing: '-0.02em' }}>Pickup Locations</h2>
+      </div>
+
+      {loading ? (
+        <p style={{ color: 'rgba(255,255,255,0.45)', fontSize: 14 }}>Loading settings...</p>
+      ) : (
+        <div style={{ maxWidth: 560 }}>
+          <p style={{ fontSize: 14, color: 'rgba(255,255,255,0.5)', marginBottom: 10, lineHeight: 1.5 }}>
+            Turn a pickup location off to hide it from checkout immediately — clients will only see the remaining options.
+          </p>
+
+          <div style={rowStyle}>
+            <div>
+              <div style={{ fontSize: 15, fontWeight: 600, color: '#f5f5f7' }}>San Jose</div>
+              <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginTop: 2 }}>1302 Lincoln Ave #201 · Tue/Thu 3:30–6 PM</div>
+            </div>
+            <Toggle on={cfg.sanJose} onChange={v => setCfg(c => ({ ...c, sanJose: v }))} />
+          </div>
+
+          <div style={rowStyle}>
+            <div>
+              <div style={{ fontSize: 15, fontWeight: 600, color: '#f5f5f7' }}>Morgan Hill</div>
+              <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginTop: 2 }}>15750 Vineyard Blvd #170 · Mon–Thu 9 AM–4 PM</div>
+            </div>
+            <Toggle on={cfg.morganHill} onChange={v => setCfg(c => ({ ...c, morganHill: v }))} />
+          </div>
+
+          <div style={{ padding: '16px 0', borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, marginBottom: cfg.mountainView.enabled ? 16 : 0 }}>
+              <div>
+                <div style={{ fontSize: 15, fontWeight: 600, color: '#f5f5f7' }}>Mountain View</div>
+                <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginTop: 2 }}>Mon–Fri 7 AM–2 PM · clients choose a day</div>
+              </div>
+              <Toggle on={cfg.mountainView.enabled} onChange={v => setCfg(c => ({ ...c, mountainView: { ...c.mountainView, enabled: v } }))} />
+            </div>
+            {cfg.mountainView.enabled && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <div>
+                  <label style={labelStyle}>Address</label>
+                  <input className="field-input" type="text" value={cfg.mountainView.address}
+                    onChange={e => setCfg(c => ({ ...c, mountainView: { ...c.mountainView, address: e.target.value } }))}
+                    placeholder="123 Main St #100, Mountain View, CA 94040" />
+                </div>
+                <div>
+                  <label style={labelStyle}>Pickup Hours / Instructions</label>
+                  <input className="field-input" type="text" value={cfg.mountainView.hours}
+                    onChange={e => setCfg(c => ({ ...c, mountainView: { ...c.mountainView, hours: e.target.value } }))}
+                    placeholder="e.g. Tuesdays 4–6 PM, or by appointment only" />
+                </div>
+                <div>
+                  <label style={labelStyle}>Acknowledgement Checkbox Text</label>
+                  <input className="field-input" type="text" value={cfg.mountainView.ackText}
+                    onChange={e => setCfg(c => ({ ...c, mountainView: { ...c.mountainView, ackText: e.target.value } }))}
+                    placeholder="I understand pickup hours and location for Mountain View." />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {error && <p style={{ fontSize: 13, color: '#ff6b6b', marginTop: 16 }}>{error}</p>}
+
+          <button className="btn-primary" onClick={save} disabled={saving} style={{ marginTop: 24 }}>
+            {saving ? 'Saving…' : saved ? 'Saved ✓' : 'Save Changes'}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ─── Weekly Specials (BOGO) — replaces the old Group Buy admin button ───────
+const SpecialsSettings = ({ onBack, embedded }) => {
+  const [cfg, setCfg] = React.useState({ active: false, dealType: 'bogo', badgeText: '', peptideName: '', couponCode: '', bannerTextOverride: '' });
+  const [useCustomText, setUseCustomText] = React.useState(false);
+  const [loading, setLoading] = React.useState(true);
+  const [saving, setSaving] = React.useState(false);
+  const [saved, setSaved] = React.useState(false);
+
+  const [pricelistTick, setPricelistTick] = React.useState(0);
+  React.useEffect(() => {
+    fetch('/api/public/special-settings')
+      .then(r => r.json())
+      .then(s => { if (s) { setCfg(c => ({ ...c, ...s, dealType: s.dealType || 'bogo' })); setUseCustomText(!!(s.bannerTextOverride)); } })
+      .finally(() => setLoading(false));
+    // Load the live (admin-saved) pricelist so newly added products show up.
+    if (window.loadPricelists) window.loadPricelists(sb).then(() => setPricelistTick(t => t + 1));
+  }, []);
+
+  // Peptide names pulled from the live pricelist, deduped and
+  // stripped of their dosage suffix ("Selank — 10mg" -> "Selank").
+  const peptideOptions = React.useMemo(() => {
+    const products = (window.PRICELISTS && window.PRICELISTS.wholesale && window.PRICELISTS.wholesale.products) || [];
+    const names = products
+      .filter(p => !/program|service|coaching/i.test(p.category || ''))
+      .map(p => p.name.replace(/\s*—\s*.+$/, '').trim());
+    return Array.from(new Set(names)).sort();
+  }, [pricelistTick]);
+
+  const isBogo = cfg.dealType !== 'discount';
+  const autoText = !cfg.peptideName ? ''
+    : isBogo ? `${cfg.peptideName} · Buy One Get One`
+    : `${cfg.peptideName}${cfg.couponCode ? ` · Use code ${cfg.couponCode}` : ''}`;
+
+  const save = async () => {
+    setSaving(true); setSaved(false);
+    const token = localStorage.getItem('_pfb_token');
+    const body = {
+      active: cfg.active,
+      dealType: cfg.dealType || 'bogo',
+      badgeText: cfg.badgeText || '',
+      peptideName: cfg.peptideName,
+      couponCode: cfg.couponCode,
+      bannerTextOverride: useCustomText ? cfg.bannerTextOverride : '',
+    };
+    try {
+      await fetch('/api/admin/special-settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify(body),
+      });
+      setSaved(true);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const labelStyle = { fontSize: 13, fontWeight: 600, color: 'rgba(255,255,255,0.7)', display: 'block', marginBottom: 8 };
+
+  return (
+    <div className={embedded ? '' : 'fade-in'}>
+      {!embedded && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 28 }}>
+          <button className="btn-ghost" onClick={onBack}>← Back</button>
+          <h2 style={{ fontSize: 22, fontWeight: 600, color: '#f5f5f7', letterSpacing: '-0.02em' }}>Weekly Specials</h2>
+        </div>
+      )}
+
+      {loading ? (
+        <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.4)' }}>Loading…</p>
+      ) : (
+        <div className="card" style={{ maxWidth: 520, display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
+            <input type="checkbox" checked={cfg.active}
+              onChange={e => setCfg(c => ({ ...c, active: e.target.checked }))}
+              style={{ width: 18, height: 18, accentColor: '#0066cc' }} />
+            <span style={{ fontSize: 14, fontWeight: 600, color: '#f5f5f7' }}>Show this week's special on the client portal</span>
+          </label>
+
+          <div>
+            <label style={labelStyle}>Type of special</label>
+            <div style={{ display: 'flex', gap: 8 }}>
+              {[['bogo', 'Buy one get one'], ['discount', 'Discount code']].map(([v, l]) => (
+                <button key={v} type="button" onClick={() => setCfg(c => ({ ...c, dealType: v }))}
+                  style={{ flex: 1, padding: '10px 12px', borderRadius: 10, fontSize: 13, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
+                    border: `1px solid ${cfg.dealType === v || (v === 'bogo' && !cfg.dealType) ? 'rgba(41,151,255,0.6)' : 'rgba(255,255,255,0.1)'}`,
+                    background: cfg.dealType === v || (v === 'bogo' && !cfg.dealType) ? 'rgba(41,151,255,0.12)' : 'rgba(255,255,255,0.03)',
+                    color: '#f5f5f7' }}>{l}</button>
+              ))}
+            </div>
+          </div>
+
+          {!isBogo && (
+            <div>
+              <label style={labelStyle}>Badge on the banner (optional)</label>
+              <input className="field-input" type="text" placeholder="e.g. 15% OFF — leave blank for no badge" maxLength={16}
+                value={cfg.badgeText} onChange={e => setCfg(c => ({ ...c, badgeText: e.target.value.toUpperCase() }))} />
+            </div>
+          )}
+
+          <div>
+            <label style={labelStyle}>This week's featured peptide</label>
+            <select className="field-input" value={cfg.peptideName}
+              onChange={e => setCfg(c => ({ ...c, peptideName: e.target.value }))}>
+              <option value="">— Select a peptide —</option>
+              {peptideOptions.map(name => <option key={name} value={name}>{name}</option>)}
+            </select>
+          </div>
+
+          <div>
+            <label style={labelStyle}>Coupon code to apply (optional)</label>
+            <input className="field-input" type="text" placeholder="e.g. GOGLUTA"
+              value={cfg.couponCode} onChange={e => setCfg(c => ({ ...c, couponCode: e.target.value.toUpperCase() }))} />
+            <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.35)', marginTop: 6 }}>
+              Must match a code already set up in Coupons — this just auto-applies it when a client clicks the banner.
+            </p>
+          </div>
+
+          <div>
+            <label style={labelStyle}>Scrolling banner text</label>
+            <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.5)', marginBottom: 10, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8, padding: '9px 12px' }}>
+              {autoText ? <>{(isBogo ? 'BOGO' : cfg.badgeText) && <strong style={{ color: '#2997ff', marginRight: 8 }}>{isBogo ? 'BOGO' : cfg.badgeText}</strong>}{autoText}</> : '(pick a peptide above to generate text)'}
+            </div>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer', marginBottom: 10 }}>
+              <input type="checkbox" checked={useCustomText} onChange={e => setUseCustomText(e.target.checked)}
+                style={{ width: 16, height: 16, accentColor: '#0066cc' }} />
+              <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.75)' }}>Override with my own text</span>
+            </label>
+            {useCustomText && (
+              <input className="field-input" type="text" placeholder="Custom scrolling banner text"
+                value={cfg.bannerTextOverride} onChange={e => setCfg(c => ({ ...c, bannerTextOverride: e.target.value }))} />
+            )}
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <button className="btn-blue" onClick={save} disabled={saving} style={{ padding: '10px 24px' }}>
+              {saving ? 'Saving…' : 'Save'}
+            </button>
+            {saved && <span style={{ fontSize: 13, color: '#34c759' }}>Saved</span>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ─── Specials hub — sub-tabs for Weekly Specials + Group Buy ────────────────
+const SpecialsHub = ({ onBack }) => {
+  const [tab, setTab] = React.useState('weekly');
+  return (
+    <div className="fade-in">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 20 }}>
+        <button className="btn-ghost" onClick={onBack}>← Back</button>
+        <h2 style={{ fontSize: 22, fontWeight: 600, color: '#f5f5f7', letterSpacing: '-0.02em' }}>Specials</h2>
+      </div>
+      <div style={{ display: 'flex', gap: 4, marginBottom: 24, borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+        {[['weekly', 'Weekly Specials'], ['groupbuy', 'Group Buy']].map(([key, label]) => (
+          <button key={key} onClick={() => setTab(key)}
+            style={{ background: 'transparent', border: 'none', color: tab === key ? '#fff' : 'rgba(255,255,255,0.5)',
+              padding: '10px 16px', fontSize: 14, fontWeight: tab === key ? 600 : 400, cursor: 'pointer',
+              borderBottom: tab === key ? '2px solid #2997ff' : '2px solid transparent' }}>{label}</button>
+        ))}
+      </div>
+      {tab === 'weekly' ? <SpecialsSettings onBack={null} embedded /> : <GroupBuySettings onBack={null} embedded />}
+    </div>
+  );
+};
+
+const GroupBuySettings = ({ onBack, embedded }) => {
+  const [cfg, setCfg] = React.useState({
+    password:      'PFBVIP2026',
+    round:         2,
+    testResultsIn: false,
+    openDate:      '2026-08-13',
+    closeDate:     '2026-08-27',
+    stock:         { reta10: 60, reta20: 35, lc526: 8 },
+    prices:        { reta10: [90, 89, 87], reta20: [150, 147, 145], lc526: [90, 89, 87] },
+  });
+  const [saved, setSaved] = React.useState(false);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState('');
+
+  React.useEffect(() => {
+    const token = localStorage.getItem('_pfb_token');
+    fetch('/api/admin/groupbuy-settings', {
+      headers: { 'Authorization': 'Bearer ' + token }
+    })
+      .then(r => r.ok ? r.json() : null)
+      .then(s => { if (s) setCfg(c => Object.assign({}, c, s, { stock: Object.assign({}, c.stock, s.stock), prices: Object.assign({}, c.prices, s.prices) })); })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  const save = async () => {
+    setError('');
+    const token = localStorage.getItem('_pfb_token');
+    try {
+      const r = await fetch('/api/admin/groupbuy-settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify(cfg),
+      });
+      if (!r.ok) throw new Error('Save failed');
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2000);
+    } catch (e) {
+      setError('Could not save. Try again.');
+    }
+  };
+
+  const labelStyle = { fontSize: 13, fontWeight: 600, color: 'rgba(255,255,255,0.65)', display: 'block', marginBottom: 8 };
+
+  return (
+    <div className={embedded ? '' : 'fade-in'}>
+      {!embedded && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 28 }}>
+          <button className="btn-ghost" onClick={onBack}>← Back</button>
+          <h2 style={{ fontSize: 22, fontWeight: 600, color: '#f5f5f7', letterSpacing: '-0.02em' }}>Group Buy Settings</h2>
+        </div>
+      )}
+
+      {loading ? (
+        <p style={{ color: 'rgba(255,255,255,0.45)', fontSize: 14 }}>Loading settings...</p>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
+
+          <div>
+            <label style={labelStyle}>Access Code</label>
+            <input className="field-input" type="text" value={cfg.password}
+              onChange={e => setCfg(c => ({ ...c, password: e.target.value }))}
+              placeholder="PFBVIP2026" />
+            <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.35)', marginTop: 6 }}>
+              Case-insensitive. Share only with vendors.
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', gap: 14 }}>
+            <div style={{ width: 110 }}>
+              <label style={labelStyle}>Round</label>
+              <input className="field-input" type="number" min="1" step="1" value={cfg.round}
+                onChange={e => setCfg(c => ({ ...c, round: Number(e.target.value) || 1 }))} />
+            </div>
+            <div style={{ flex: 1 }}>
+              <label style={labelStyle}>Open Date</label>
+              <input className="field-input" type="date" value={cfg.openDate}
+                onChange={e => setCfg(c => ({ ...c, openDate: e.target.value }))} />
+            </div>
+            <div style={{ flex: 1 }}>
+              <label style={labelStyle}>Close Date</label>
+              <input className="field-input" type="date" value={cfg.closeDate}
+                onChange={e => setCfg(c => ({ ...c, closeDate: e.target.value }))} />
+            </div>
+          </div>
+
+          <div>
+            <label style={labelStyle}>Kit Stock Remaining</label>
+            <div style={{ display: 'flex', gap: 14 }}>
+              {[['reta10','Reta 10'],['reta20','Reta 20'],['lc526','Fatblaster LC526']].map(([id, label]) => (
+                <div key={id} style={{ flex: 1 }}>
+                  <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 6 }}>{label}</div>
+                  <input className="field-input" type="number" min="0" step="1"
+                    value={cfg.stock?.[id] ?? 0}
+                    onChange={e => setCfg(c => ({ ...c, stock: { ...c.stock, [id]: Math.max(0, Number(e.target.value) || 0) } }))} />
+                </div>
+              ))}
+            </div>
+            <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.35)', marginTop: 6 }}>
+              Decrements automatically as orders come in. Raise a number here to restock.
+            </p>
+          </div>
+
+          <div>
+            <label style={labelStyle}>Kit Prices (per kit)</label>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {[['reta10','Reta 10'],['reta20','Reta 20'],['lc526','Fatblaster LC526']].map(([id, label]) => (
+                <div key={id}>
+                  <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 6 }}>{label}</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 10 }}>
+                    {['1 kit', '2 kits', '3+ kits'].map((tierLabel, i) => (
+                      <div key={i}>
+                        <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', marginBottom: 4 }}>{tierLabel}</div>
+                        <div style={{ position: 'relative' }}>
+                          <span style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'rgba(255,255,255,0.4)', fontSize: 14 }}>$</span>
+                          <input className="field-input" type="number" min="0" step="1" style={{ paddingLeft: 24 }}
+                            value={cfg.prices?.[id]?.[i] ?? 0}
+                            onChange={e => {
+                              const v = Math.max(0, Number(e.target.value) || 0);
+                              setCfg(c => {
+                                const tiers = [...((c.prices && c.prices[id]) || [0, 0, 0])];
+                                tiers[i] = v;
+                                return { ...c, prices: { ...c.prices, [id]: tiers } };
+                              });
+                            }} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.35)', marginTop: 6 }}>
+              Price per kit based on how many of that kit the customer orders. Updates the group buy page as soon as you save.
+            </p>
+          </div>
+
+          <div>
+            <label style={labelStyle}>Test Results</label>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <button type="button" onClick={() => setCfg(c => ({ ...c, testResultsIn: !c.testResultsIn }))}
+                style={{ width: 46, height: 27, borderRadius: 14, border: 'none', cursor: 'pointer', flexShrink: 0,
+                  background: cfg.testResultsIn ? '#34c759' : 'rgba(255,255,255,0.14)',
+                  position: 'relative', transition: 'background 0.2s' }}>
+                <div style={{ position: 'absolute', top: 3,
+                  left: cfg.testResultsIn ? 22 : 3,
+                  width: 21, height: 21, borderRadius: '50%', background: '#fff',
+                  transition: 'left 0.2s', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }} />
+              </button>
+              <span style={{ fontSize: 14, color: cfg.testResultsIn ? '#34c759' : 'rgba(255,255,255,0.5)', lineHeight: 1.4 }}>
+                {cfg.testResultsIn
+                  ? 'Results received — price is $90/kit'
+                  : 'Awaiting results — price is $85/kit (early bird)'}
+              </span>
+            </div>
+          </div>
+
+          <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: 20,
+            display: 'flex', alignItems: 'center', gap: 14 }}>
+            <button className="btn-blue" onClick={save} style={{ padding: '11px 28px' }}>
+              {saved ? '✓ Saved' : 'Save Settings'}
+            </button>
+            {saved && <span style={{ fontSize: 13, color: '#34c759' }}>Settings saved — live on pfbgb.com.</span>}
+            {error && <span style={{ fontSize: 13, color: '#ff453a' }}>{error}</span>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ─── All Inquiries ───────────────────────────────────────────────────────────
+const AllInquiries = ({ onBack }) => {
+  const [inquiries, setInquiries] = React.useState(null);
+  const [query, setQuery] = React.useState('');
+
+  const load = async () => {
+    const { data, error } = await sb.from('inquiries').select('*').order('created_at', { ascending: false });
+    setInquiries(data || []);
+  };
+
+  React.useEffect(() => { load(); }, []);
+
+  const setStatus = async (id, status) => {
+    await sb.from('inquiries').update({ status }).eq('id', id);
+    setInquiries(prev => prev.map(i => i.id === id ? { ...i, status } : i));
+  };
+
+  const STATUS_COLORS_INQ = {
+    new:         { bg: 'rgba(255,159,10,0.14)', fg: '#ff9f0a' },
+    contacted:   { bg: 'rgba(41,151,255,0.14)', fg: '#2997ff' },
+    converted:   { bg: 'rgba(52,199,89,0.14)',  fg: '#34c759' },
+    closed:      { bg: 'rgba(255,255,255,0.08)', fg: 'rgba(255,255,255,0.5)' },
+  };
+
+  const filtered = React.useMemo(() => {
+    if (!inquiries) return [];
+    const q = query.toLowerCase();
+    if (!q) return inquiries;
+    return inquiries.filter(i =>
+      (i.name || '').toLowerCase().includes(q) ||
+      (i.email || '').toLowerCase().includes(q) ||
+      (i.focus_area || '').toLowerCase().includes(q) ||
+      (i.message || '').toLowerCase().includes(q)
+    );
+  }, [inquiries, query]);
+
+  return (
+    <div className="fade-in">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24, gap: 12, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <button className="btn-ghost" onClick={onBack}>← Back</button>
+          <h2 style={{ fontSize: 28, fontWeight: 600, letterSpacing: '-0.025em' }}>Inquiries</h2>
+          {inquiries && <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.4)' }}>{inquiries.length} total</span>}
+        </div>
+        <input
+          placeholder="Search inquiries…"
+          value={query}
+          onChange={e => setQuery(e.target.value)}
+          style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.10)',
+            borderRadius: 10, padding: '9px 14px', fontSize: 14, color: '#f5f5f7',
+            outline: 'none', width: 240 }} />
+      </div>
+
+      {inquiries === null && <div style={{ padding: 32, textAlign: 'center', color: 'rgba(255,255,255,0.4)' }}>Loading…</div>}
+      {inquiries !== null && filtered.length === 0 && (
+        <div className="card" style={{ padding: 32, textAlign: 'center', color: 'rgba(255,255,255,0.4)' }}>
+          {inquiries.length === 0 ? 'No inquiries yet. They appear here when someone submits the form.' : 'Nothing matches your search.'}
+        </div>
+      )}
+
+      {filtered.length > 0 && (
+        <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+          <div className="table-wrap">
+            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 800 }}>
+              <thead>
+                <tr style={{ background: 'rgba(255,255,255,0.03)' }}>
+                  {['Date', 'Name', 'Contact', 'Area', 'Source', 'Message', 'Status', ''].map((h, i) => (
+                    <th key={i} style={{ textAlign: 'left', padding: '12px 18px', fontSize: 11,
+                      fontWeight: 600, color: 'rgba(255,255,255,0.6)', textTransform: 'uppercase',
+                      letterSpacing: 0.5, whiteSpace: 'nowrap' }}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map(inq => {
+                  const sc = STATUS_COLORS_INQ[inq.status] || STATUS_COLORS_INQ.new;
+                  return (
+                    <tr key={inq.id} style={{ borderTop: '1px solid rgba(255,255,255,0.05)', verticalAlign: 'top' }}>
+                      <td style={{ padding: '14px 18px', color: 'rgba(255,255,255,0.55)', fontSize: 13, whiteSpace: 'nowrap' }}>
+                        {new Date(inq.created_at).toLocaleDateString()}
+                      </td>
+                      <td style={{ padding: '14px 18px', fontSize: 14 }}>
+                        <div style={{ fontWeight: 500, color: '#f5f5f7' }}>{inq.name || '—'}</div>
+                        <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginTop: 3 }}>{inq.email}</div>
+                        {inq.phone && <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginTop: 2 }}>{inq.phone}</div>}
+                        {inq.contact_method && (
+                          <div style={{ fontSize: 11, color: '#2997ff', marginTop: 4 }}>Prefers: {inq.contact_method}</div>
+                        )}
+                      </td>
+                      <td style={{ padding: '14px 18px', fontSize: 13, color: 'rgba(255,255,255,0.7)' }}>
+                        <a href={"mailto:" + inq.email} style={{ color: '#2997ff', fontSize: 13 }}>Email</a>
+                        {inq.phone && (
+                          <> · <a href={"tel:" + inq.phone} style={{ color: '#2997ff', fontSize: 13 }}>Call</a></>
+                        )}
+                      </td>
+                      <td style={{ padding: '14px 18px', fontSize: 13 }}>
+                        {inq.focus_area
+                          ? <span className="tag" style={{ background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.85)' }}>{inq.focus_area}</span>
+                          : <span style={{ color: 'rgba(255,255,255,0.3)' }}>—</span>}
+                      </td>
+                      <td style={{ padding: '14px 18px', fontSize: 13, color: 'rgba(255,255,255,0.65)' }}>
+                        {inq.referral || <span style={{ color: 'rgba(255,255,255,0.3)' }}>—</span>}
+                      </td>
+                      <td style={{ padding: '14px 18px', fontSize: 13, color: 'rgba(255,255,255,0.65)', maxWidth: 300, lineHeight: 1.5 }}>
+                        {inq.message || <span style={{ color: 'rgba(255,255,255,0.3)' }}>—</span>}
+                      </td>
+                      <td style={{ padding: '14px 18px' }}>
+                        <span className="tag" style={{ background: sc.bg, color: sc.fg }}>{inq.status || 'new'}</span>
+                      </td>
+                      <td style={{ padding: '14px 18px' }}>
+                        <select
+                          value={inq.status || 'new'}
+                          onChange={e => setStatus(inq.id, e.target.value)}
+                          style={{ background: 'rgba(255,255,255,0.06)', color: '#fff',
+                            border: '1px solid rgba(255,255,255,0.10)', borderRadius: 8,
+                            padding: '6px 10px', fontSize: 13, width: '100%' }}>
+                          {['new','contacted','converted','closed'].map(s => <option key={s} value={s}>{s}</option>)}
+                        </select>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ─── Telegram Orders ─────────────────────────────────────────────────────────
+const AllTelegramOrders = ({ onBack }) => {
+  const [orders, setOrders] = React.useState(null);
+  const [query, setQuery] = React.useState('');
+
+  React.useEffect(() => {
+    sb.from('telegram_orders').select('*').order('created_at', { ascending: false })
+      .then(({ data }) => setOrders(data || []));
+  }, []);
+
+  const setStatus = async (id, status) => {
+    await sb.from('telegram_orders').update({ status }).eq('id', id);
+    setOrders(prev => prev.map(o => o.id === id ? { ...o, status } : o));
+  };
+
+  const STATUS_COLORS_TG = {
+    new:       { bg: 'rgba(255,159,10,0.14)', fg: '#ff9f0a' },
+    confirmed: { bg: 'rgba(41,151,255,0.14)', fg: '#2997ff' },
+    shipped:   { bg: 'rgba(52,199,89,0.14)',  fg: '#34c759' },
+    delivered: { bg: 'rgba(52,199,89,0.14)',  fg: '#34c759' },
+    cancelled: { bg: 'rgba(255,69,58,0.12)',  fg: '#ff453a' },
+  };
+
+  const filtered = React.useMemo(() => {
+    if (!orders) return [];
+    const q = query.toLowerCase();
+    if (!q) return orders;
+    return orders.filter(o =>
+      (o.name||'').toLowerCase().includes(q) ||
+      (o.email||'').toLowerCase().includes(q) ||
+      (o.reference||'').toLowerCase().includes(q) ||
+      (o.items||'').toLowerCase().includes(q)
+    );
+  }, [orders, query]);
+
+  return (
+    <div className="fade-in">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24, gap: 12, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <button className="btn-ghost" onClick={onBack}>Back</button>
+          <h2 style={{ fontSize: 28, fontWeight: 600, letterSpacing: '-0.025em' }}>Telegram Orders</h2>
+          {orders && <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.4)' }}>{orders.length} total</span>}
+        </div>
+        <input placeholder="Search..." value={query} onChange={e => setQuery(e.target.value)}
+          style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.10)', borderRadius: 10, padding: '9px 14px', fontSize: 14, color: '#f5f5f7', outline: 'none', width: 240 }} />
+      </div>
+
+      {orders === null && <div style={{ padding: 32, textAlign: 'center', color: 'rgba(255,255,255,0.4)' }}>Loading...</div>}
+      {orders !== null && filtered.length === 0 && (
+        <div className="card" style={{ padding: 32, textAlign: 'center', color: 'rgba(255,255,255,0.4)' }}>
+          {orders.length === 0 ? 'No Telegram orders yet.' : 'Nothing matches your search.'}
+        </div>
+      )}
+
+      {filtered.length > 0 && (
+        <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+          <div className="table-wrap">
+            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 900 }}>
+              <thead>
+                <tr style={{ background: 'rgba(255,255,255,0.03)' }}>
+                  {['Date','Ref','Customer','Items','Shipping','Payment','Total','Status',''].map((h, i) => (
+                    <th key={i} style={{ textAlign: 'left', padding: '12px 16px', fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase', letterSpacing: 0.5, whiteSpace: 'nowrap' }}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map(ord => {
+                  const sc = STATUS_COLORS_TG[ord.status] || STATUS_COLORS_TG.new;
+                  return (
+                    <tr key={ord.id} style={{ borderTop: '1px solid rgba(255,255,255,0.05)', verticalAlign: 'top' }}>
+                      <td style={{ padding: '12px 16px', fontSize: 12, color: 'rgba(255,255,255,0.5)', whiteSpace: 'nowrap' }}>{new Date(ord.created_at).toLocaleDateString()}</td>
+                      <td style={{ padding: '12px 16px', fontSize: 12, color: '#2997ff', whiteSpace: 'nowrap' }}>{ord.reference}</td>
+                      <td style={{ padding: '12px 16px', fontSize: 13 }}>
+                        <div style={{ fontWeight: 500 }}>{ord.name}</div>
+                        <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginTop: 2 }}>{ord.email}</div>
+                        {ord.phone && <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>{ord.phone}</div>}
+                      </td>
+                      <td style={{ padding: '12px 16px', fontSize: 12, color: 'rgba(255,255,255,0.65)', maxWidth: 260, lineHeight: 1.5 }}>{ord.items}</td>
+                      <td style={{ padding: '12px 16px', fontSize: 12, color: 'rgba(255,255,255,0.65)', whiteSpace: 'nowrap' }}>
+                        <div>{ord.shipping_method}</div>
+                        {ord.shipping_address && <div style={{ color: 'rgba(255,255,255,0.4)', marginTop: 2, maxWidth: 180, lineHeight: 1.4 }}>{ord.shipping_address}</div>}
+                      </td>
+                      <td style={{ padding: '12px 16px', fontSize: 12, color: 'rgba(255,255,255,0.65)' }}>{ord.payment_method}</td>
+                      <td style={{ padding: '12px 16px', fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap' }}>{'$' + (Number(ord.total)||0).toFixed(0)}</td>
+                      <td style={{ padding: '12px 16px' }}><span className="tag" style={{ background: sc.bg, color: sc.fg }}>{ord.status || 'new'}</span></td>
+                      <td style={{ padding: '12px 16px' }}>
+                        <select value={ord.status || 'new'} onChange={e => setStatus(ord.id, e.target.value)}
+                          style={{ background: 'rgba(255,255,255,0.06)', color: '#fff', border: '1px solid rgba(255,255,255,0.10)', borderRadius: 8, padding: '6px 10px', fontSize: 12, width: '100%' }}>
+                          {['new','confirmed','shipped','delivered','cancelled'].map(s => <option key={s} value={s}>{s}</option>)}
+                        </select>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ─── App ──────────────────────────────────────────────────────────────────────
+// ─── Nav dropdown group — combines several nav buttons under one top-level menu
+const NavGroup = ({ label, badge, options }) => {
+  const [open, setOpen] = React.useState(false);
+  const ref = React.useRef(null);
+  React.useEffect(() => {
+    const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, []);
+  return (
+    <div ref={ref} style={{ position: 'relative', display: 'inline-block' }}>
+      <button className="btn-ghost" onClick={() => setOpen(o => !o)} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+        {label}{badge > 0 && <span className="nav-badge" title={badge + ' new'} />}
+        <svg width="9" height="6" viewBox="0 0 10 6" style={{ marginLeft: 1 }}><path d="M1 1l4 4 4-4" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" /></svg>
+      </button>
+      {open && (
+        <div style={{
+          position: 'absolute', top: '110%', right: 0, zIndex: 60, minWidth: 190,
+          background: '#1a1a1c', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10,
+          padding: 6, boxShadow: '0 8px 24px rgba(0,0,0,0.5)',
+        }}>
+          {options.map(opt => (
+            <button key={opt.label} onClick={() => { opt.onClick(); setOpen(false); }} style={{
+              display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+              width: '100%', textAlign: 'left', background: 'none', border: 'none', color: '#f5f5f7',
+              fontSize: 13, fontFamily: 'inherit', padding: '8px 10px', borderRadius: 7, cursor: 'pointer',
+            }}
+              onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.07)'}
+              onMouseLeave={(e) => e.currentTarget.style.background = 'none'}>
+              {opt.label}
+              {opt.badge > 0 && <span className="nav-badge" title={opt.badge + ' new'} />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+const App = () => {
+  const [user, setUser] = React.useState(null);
+  const [loading, setLoading] = React.useState(true);
+  const [clients, setClients] = React.useState([]);
+  const [selected, setSelected] = React.useState(null);
+  const [editor, setEditor] = React.useState(null); // { client, kind: 'workout'|'nutrition' }
+  const [showCalculator, setShowCalculator] = React.useState(false);
+  const [showPlanner, setShowPlanner] = React.useState(false);
+  const [showPayments, setShowPayments] = React.useState(false);
+  const [showPricelist, setShowPricelist] = React.useState(false);
+  const [plannerClientId, setPlannerClientId] = React.useState(null);
+  const [showBuilder, setShowBuilder] = React.useState(false);
+  const [showRecipes, setShowRecipes] = React.useState(false);
+  const [showOrders, setShowOrders] = React.useState(false);
+  const [showCoupons, setShowCoupons] = React.useState(false);
+  const [showGroupBuy, setShowGroupBuy] = React.useState(false);
+  const [showPickup, setShowPickup] = React.useState(false);
+  const [showInquiries, setShowInquiries] = React.useState(false);
+  const [showTelegramOrders, setShowTelegramOrders] = React.useState(false);
+  const [showFulfillmentTally, setShowFulfillmentTally] = React.useState(false);
+  const [showFulfillmentBoard, setShowFulfillmentBoard] = React.useState(false);
+  const [showReferrals, setShowReferrals] = React.useState(false);
+  const [showReconGuide, setShowReconGuide] = React.useState(false);
+  const [showSpecCards, setShowSpecCards] = React.useState(false);
+  const [newInquiries, setNewInquiries] = React.useState(0);
+  const [newOrders, setNewOrders] = React.useState(0);
+  const [newTelegramOrders, setNewTelegramOrders] = React.useState(0);
+
+  const clearViews = () => {
+    setShowSpecCards(false);
+    setShowPickup(false);
+    setShowBuilder(false);
+    setShowCalculator(false);
+    setShowPlanner(false);
+    setPlannerClientId(null);
+    setShowPayments(false);
+    setShowPricelist(false);
+    setShowRecipes(false);
+    setShowOrders(false);
+    setShowCoupons(false);
+    setShowGroupBuy(false);
+    setShowInquiries(false);
+    setShowTelegramOrders(false);
+    setShowFulfillmentTally(false);
+    setShowFulfillmentBoard(false);
+    setShowReferrals(false);
+    setShowReconGuide(false);
+    setSelected(null);
+    setEditor(null);
+  };
+
+  const loadClients = async () => {
+    const { data } = await sb.from('clients').select('*').order('created_at', { ascending: false });
+    setClients(data || []);
+  };
+
+  const loadBadges = async () => {
+    // Inquiries: count status='new'
+    try {
+      const { data: inqs } = await sb.from('inquiries').select('id,status');
+      setNewInquiries((inqs || []).filter(i => i.status === 'new').length);
+    } catch (e) {}
+    // Telegram orders: count status='new'
+    try {
+      const { data: tgOrds } = await sb.from('telegram_orders').select('id,status');
+      setNewTelegramOrders((tgOrds || []).filter(o => o.status === 'new').length);
+    } catch (e) {}
+    // Orders: count orders newer than last-viewed timestamp
+    try {
+      const lastSeen = localStorage.getItem('pfb_orders_last_seen') || '1970-01-01';
+      const { data: ords } = await sb.from('orders').select('id,created_at');
+      setNewOrders((ords || []).filter(o => (o.created_at || '') > lastSeen).length);
+    } catch (e) {}
+  };
+
+  React.useEffect(() => {
+    (async () => {
+      if (window.loadPricelists) { try { await window.loadPricelists(sb); } catch (e) {} }
+      const { data: { session } } = await sb.auth.getSession();
+      if (session && session.user && session.user.role === 'admin') {
+        setUser(session.user);
+        await loadClients();
+      }
+      await loadBadges();
+      setLoading(false);
+    })();
+  }, []);
+
+  const onSignedIn = async (u) => {
+    setUser(u);
+    await loadClients();
+    await loadBadges();
+  };
+
+  const signOut = async () => {
+    await sb.auth.signOut();
+    setUser(null);
+    setSelected(null);
+  };
+
+  if (loading) return <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'rgba(255,255,255,0.5)' }}>Loading…</div>;
+  if (!user) return <Login onSignedIn={onSignedIn} />;
+
+  return (
+    <div style={{ minHeight: '100vh' }}>
+      <header className="admin-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <img src="1_5058098532557259934/PNG/VV/Asset 1@4x.png" alt="" style={{ height: 36, width: 'auto' }} />
+          <span style={{ fontSize: 12, letterSpacing: 2, color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase' }}>Admin</span>
+        </div>
+        <div className="admin-header-actions" style={{ display: 'flex', alignItems: 'center' }}>
+
+          <NavGroup label="Orders" badge={newOrders + newInquiries + newTelegramOrders} options={[
+            { label: 'Orders', badge: newOrders, onClick: () => { clearViews(); setShowOrders(true); localStorage.setItem('pfb_orders_last_seen', new Date().toISOString()); setNewOrders(0); } },
+            { label: 'Inquiries', badge: newInquiries, onClick: () => { clearViews(); setShowInquiries(true); setNewInquiries(0); } },
+            { label: 'Telegram Orders', badge: newTelegramOrders, onClick: () => { clearViews(); setShowTelegramOrders(true); setNewTelegramOrders(0); } },
+            { label: 'Fulfillment', onClick: () => { clearViews(); setShowFulfillmentBoard(true); } },
+          ]} />
+          <NavGroup label="Catalog" options={[
+            { label: 'Pricelist', onClick: () => { clearViews(); setShowPricelist(true); } },
+            { label: 'Product Pages', onClick: () => { clearViews(); setShowSpecCards(true); } },
+            { label: 'Coupons', onClick: () => { clearViews(); setShowCoupons(true); } },
+          ]} />
+          <NavGroup label="Client Tools" options={[
+            { label: 'Workout Builder', onClick: () => { clearViews(); setShowBuilder(true); } },
+            { label: 'Macros Calculator', onClick: () => { clearViews(); setShowCalculator(true); } },
+            { label: 'Meal Planner', onClick: () => { clearViews(); setShowPlanner(true); } },
+            { label: 'Recipes', onClick: () => { clearViews(); setShowRecipes(true); } },
+            { label: 'Calculator Guide', onClick: () => { clearViews(); setShowReconGuide(true); } },
+          ]} />
+          <button className="btn-ghost" onClick={() => { clearViews(); setShowPayments(true); }}>Payments</button>
+          <button className="btn-ghost" onClick={() => { clearViews(); setShowGroupBuy(true); }}>Specials</button>
+          <button className="btn-ghost" onClick={() => { clearViews(); setShowPickup(true); }}>Pickup Locations</button>
+          <button className="btn-ghost" onClick={() => { clearViews(); setShowFulfillmentTally(true); }}>Fulfillment Tally</button>
+          <button className="btn-ghost" onClick={() => { clearViews(); setShowReferrals(true); }}>Referrals</button>
+          <span className="admin-email" style={{ fontSize: 13, color: 'rgba(255,255,255,0.5)' }}>{user.email}</span>
+          <button className="btn-ghost" onClick={signOut}>Sign Out</button>
+        </div>
+      </header>
+
+      <main className={"admin-main" + ((showOrders || selected || editor) ? " is-wide" : "")}>
+        {showBuilder
+          ? <WorkoutBuilder sb={sb} clients={clients} onBack={() => setShowBuilder(false)} />
+          : showPlanner && window.StandaloneMealPlanner
+          ? <window.StandaloneMealPlanner sb={sb} clients={clients} initialClientId={plannerClientId} onBack={() => { setShowPlanner(false); setPlannerClientId(null); }} />
+          : showCalculator
+          ? <MacrosCalculator sb={sb} clients={clients} onBack={() => setShowCalculator(false)} />
+          : showPayments && window.PaymentSettings
+          ? <window.PaymentSettings sb={sb} onBack={() => setShowPayments(false)} />
+          : showSpecCards && window.PeptideSpecsManager
+          ? <window.PeptideSpecsManager onBack={() => setShowSpecCards(false)} />
+          : showPricelist && window.PricelistManager
+          ? <window.PricelistManager sb={sb} clients={clients} onBack={() => setShowPricelist(false)} />
+          : showRecipes
+          ? <window.RecipesDB sb={sb} onBack={() => setShowRecipes(false)} />
+          : showTelegramOrders
+          ? <AllTelegramOrders onBack={() => setShowTelegramOrders(false)} />
+          : showFulfillmentBoard && window.FulfillmentBoard
+          ? <window.FulfillmentBoard sb={sb} clients={clients} onBack={() => setShowFulfillmentBoard(false)} />
+          : showFulfillmentTally && window.FulfillmentTally
+          ? <window.FulfillmentTally sb={sb} clients={clients} onBack={() => setShowFulfillmentTally(false)} />
+          : showReferrals && window.ReferralsReport
+          ? <window.ReferralsReport sb={sb} clients={clients} onBack={() => setShowReferrals(false)} />
+          : showReconGuide && window.ReconPresetsManager
+          ? <window.ReconPresetsManager onBack={() => setShowReconGuide(false)} />
+          : showInquiries
+          ? <AllInquiries onBack={() => setShowInquiries(false)} />
+          : showOrders
+          ? <AllOrders
+              clients={clients}
+              onBack={() => setShowOrders(false)}
+              onOpenClient={(c) => { setShowOrders(false); setSelected(c); }} />
+          : showCoupons && window.CouponsManager
+          ? <window.CouponsManager sb={sb} onBack={() => setShowCoupons(false)} />
+          : showGroupBuy
+          ? <SpecialsHub onBack={() => setShowGroupBuy(false)} />
+          : showPickup
+          ? <PickupSettings onBack={() => setShowPickup(false)} />
+          : editor
+          ? (editor.kind === 'workout'
+              ? <WorkoutEditor sb={sb} client={editor.client} onBack={() => setEditor(null)} />
+              : <NutritionEditor sb={sb} client={editor.client} onBack={() => setEditor(null)} />)
+          : selected
+            ? <ClientDetail client={selected} onBack={() => { setSelected(null); loadClients(); }} onEdit={(c,kind)=>setEditor({client:c,kind})} onMealPlan={(c)=>{ clearViews(); setPlannerClientId(c.id); setShowPlanner(true); }} />
+            : <ClientsList clients={clients} onSelect={setSelected} onEdit={(c,kind)=>setEditor({client:c,kind})} onRefresh={loadClients} />}
+      </main>
+    </div>
+  );
+};
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+
+</script>
+</body>
+</html>
