@@ -1941,16 +1941,35 @@ window.MOrders = { OrdersScreen, OrderCard, OrderSheet, UnsavedOrders };
     const [ordersFilter, setOrdersFilter] = React.useState('all');
     const [reloadKey, setReloadKey] = React.useState(0);
 
-    const loadClients = React.useCallback(async () => {
-      const { data } = await sb.from('clients').select('*').order('created_at', { ascending: false });
-      setClients(data || []);
+    // A saved login expires after 30 days. When it does, every request comes
+    // back 401 and the screens just show zeros, so send the admin to sign in.
+    const expireSession = React.useCallback(async () => {
+      await sb.auth.signOut(); setUser(null); setClients(null); setTab('home');
     }, []);
+    const sessionIsValid = async () => {
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session || !session.access_token) return false;
+      try {
+        const r = await fetch('/api/auth/me', { headers: { Authorization: 'Bearer ' + session.access_token } });
+        if (r.status === 401 || r.status === 403) return false;
+        if (!r.ok) return true; // server hiccup: keep the session, don't log out
+        const me = await r.json().catch(() => null);
+        return !!(me && me.role === 'admin');
+      } catch (e) { return true; } // offline: keep the session
+    };
+
+    const loadClients = React.useCallback(async () => {
+      const { data, error } = await sb.from('clients').select('*').order('created_at', { ascending: false });
+      if (error && !(await sessionIsValid())) { await expireSession(); return; }
+      setClients(data || []);
+    }, [expireSession]);
 
     React.useEffect(() => {
       (async () => {
         if (window.loadPricelists) { try { await window.loadPricelists(sb); } catch (e) {} }
         const { data: { session } } = await sb.auth.getSession();
         if (session && session.user && session.user.role === 'admin') {
+          if (!(await sessionIsValid())) { await sb.auth.signOut(); setLoading(false); return; }
           setUser(session.user);
           await loadClients();
         }
