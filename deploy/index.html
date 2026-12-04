@@ -139,7 +139,7 @@
   .hx-wrap { position: relative; z-index: 2; max-width: 1360px; margin: 0 auto; min-height: 100vh; padding: 100px 48px 56px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 24px; align-items: center; }
   .hx-copy { max-width: 600px; }
   .hx-figure { position: relative; height: min(88vh, 880px); min-height: 560px; }
-  .hx-canvas { -webkit-mask-image: radial-gradient(ellipse 60% 60% at 50% 54%, #000 52%, transparent 100%); mask-image: radial-gradient(ellipse 60% 60% at 50% 54%, #000 52%, transparent 100%); }
+  .hx-canvas { -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 30%, #000 70%, transparent 100%), linear-gradient(to bottom, transparent 0%, #000 6%, #000 94%, transparent 100%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent 0%, #000 30%, #000 70%, transparent 100%), linear-gradient(to bottom, transparent 0%, #000 6%, #000 94%, transparent 100%); mask-composite: intersect; }
   .hx-chip { position: absolute; z-index: 3; display: flex; align-items: center; gap: 10px; padding: 9px 14px; border-radius: 10px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); animation: floatY 6s ease-in-out infinite; white-space: nowrap; }
   .hx-chip b { color: var(--text); font-weight: 500; }
   .hx-chip i { width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 10px var(--cyan); animation: blink 2.4s ease-in-out infinite; }
@@ -217,7 +217,7 @@
 <script type="text/babel" src="spec-card.jsx?v=3"></script>
 <script type="text/babel" src="catalog.jsx?v=2"></script>
 <script type="text/babel" src="hormone-site.jsx?v=20"></script>
-<script type="text/babel" src="hero-figure.jsx?v=3"></script>
+<script type="text/babel" src="hero-figure.jsx?v=4"></script>
 <script type="text/babel">
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
@@ -333,10 +333,10 @@ const Hero = ({ onSchedule }) => {
   const Badge = window.ComingSoonBadge;
   const Figure = window.HeroFigure;
   const chips = [
-    { label: 'Strength', value: 'Programmed', style: { top: '19%', left: '2%', animationDelay: '0s' } },
-    { label: 'Hormones', value: 'Lab-guided', style: { top: '33%', right: '0%', animationDelay: '1.2s' } },
-    { label: 'Recovery', value: 'Peptides', style: { top: '57%', left: '0%', animationDelay: '2.1s' } },
-    { label: 'Metabolism', value: 'Nutrition', style: { top: '70%', right: '3%', animationDelay: '0.6s' } },
+    { label: 'Strength', value: 'Programmed', style: { top: '13%', left: '0%', animationDelay: '0s' } },
+    { label: 'Hormones', value: 'Lab-guided', style: { top: '17%', right: '0%', animationDelay: '1.2s' } },
+    { label: 'Recovery', value: 'Peptides', style: { top: '77%', left: '0%', animationDelay: '2.1s' } },
+    { label: 'Metabolism', value: 'Nutrition', style: { top: '85%', right: '0%', animationDelay: '0.6s' } },
   ];
 
   return (
