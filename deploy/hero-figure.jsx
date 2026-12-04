@@ -62,55 +62,59 @@ float vedge(vec3 p){
 vec3 toRoot(vec3 p){ p.xz = rot(uYaw) * p.xz; return p; }
 
 // The body, in root space. Mirrored parts use |x|.
+// Bodybuilder proportions: wide delts + lats, narrow waist/hips, thick limbs.
 float body(vec3 p){
   vec3 m = vec3(abs(p.x), p.y, p.z);
-  // legs
-  float d = sdRC(m, vec3(0.092, 0.93, 0.0), vec3(0.112, 0.50, 0.02), 0.102, 0.058);
-  d = smin(d, sdEll(m - vec3(0.108, 0.71, 0.035), vec3(0.086, 0.19, 0.092)), 0.04);   // quads
-  d = smin(d, sdEll(m - vec3(0.068, 0.75, -0.005), vec3(0.06, 0.15, 0.075)), 0.04);   // adductors
-  d = smin(d, sdEll(m - vec3(0.10, 0.70, -0.048), vec3(0.07, 0.17, 0.07)), 0.04);     // hamstrings
-  float lo = sdRC(m, vec3(0.112, 0.49, 0.02), vec3(0.12, 0.075, -0.008), 0.054, 0.031);
-  lo = smin(lo, sdEll(m - vec3(0.122, 0.355, -0.032), vec3(0.06, 0.11, 0.062)), 0.03); // calves
-  lo = smin(lo, sdEll(m - vec3(0.124, 0.034, 0.045), vec3(0.046, 0.034, 0.112)), 0.03); // feet
-  d = smin(d, lo, 0.025);
+  // ── legs: slim at the hip, big sweep lower on the thigh ──
+  float d = sdRC(m, vec3(0.082, 0.92, 0.0), vec3(0.104, 0.50, 0.02), 0.084, 0.056);
+  d = smin(d, sdEll(m - vec3(0.13, 0.69, 0.025), vec3(0.076, 0.18, 0.086)), 0.025);  // outer quad sweep
+  d = smin(d, sdEll(m - vec3(0.098, 0.735, 0.064), vec3(0.064, 0.165, 0.062)), 0.02);   // rectus femoris
+  d = smin(d, sdEll(m - vec3(0.07, 0.575, 0.052), vec3(0.056, 0.078, 0.056)), 0.02);    // teardrop
+  d = smin(d, sdEll(m - vec3(0.095, 0.71, -0.045), vec3(0.066, 0.17, 0.066)), 0.03);   // hamstrings
+  float lo = sdRC(m, vec3(0.104, 0.49, 0.02), vec3(0.112, 0.075, -0.008), 0.05, 0.03);
+  lo = smin(lo, sdEll(m - vec3(0.124, 0.37, -0.035), vec3(0.058, 0.095, 0.062)), 0.02); // calf (outer)
+  lo = smin(lo, sdEll(m - vec3(0.094, 0.35, -0.03), vec3(0.05, 0.085, 0.058)), 0.02);  // calf (inner)
+  lo = smin(lo, sdEll(m - vec3(0.116, 0.034, 0.045), vec3(0.046, 0.034, 0.112)), 0.03); // feet
+  d = smin(d, lo, 0.022);
 
-  // upper body twists around the waist
+  // ── upper body twists around the waist ──
   vec3 q = p - vec3(0.0, 0.98, 0.0); q.xz = rot(uTorso) * q.xz; q += vec3(0.0, 0.98, 0.0);
   vec3 qm = vec3(abs(q.x), q.y, q.z);
-  float t = sdEll(q - vec3(0.0, 1.32, 0.0), vec3(0.176, 0.20, 0.116 + uBreath * 0.004));     // rib cage
-  t = smin(t, sdEll(qm - vec3(0.09, 1.368, 0.074), vec3(0.102, 0.076, 0.056 + uBreath * 0.003)), 0.03); // pecs
-  t = smin(t, sdEll(qm - vec3(0.152, 1.275, -0.03), vec3(0.078, 0.16, 0.082)), 0.045);   // lats
-  t = smin(t, sdRC(q, vec3(0.0, 0.985, 0.005), vec3(0.0, 1.18, 0.012), 0.132, 0.138), 0.06); // core
-  t = smin(t, sdEll(qm - vec3(0.042, 1.215, 0.099), vec3(0.04, 0.037, 0.03)), 0.014);    // abs
-  t = smin(t, sdEll(qm - vec3(0.042, 1.135, 0.104), vec3(0.04, 0.037, 0.03)), 0.014);
-  t = smin(t, sdEll(qm - vec3(0.04, 1.055, 0.101), vec3(0.038, 0.037, 0.028)), 0.014);
-  t = smin(t, sdEll(qm - vec3(0.118, 1.10, 0.03), vec3(0.055, 0.10, 0.074)), 0.03);     // obliques
-  t = smin(t, sdEll(q - vec3(0.0, 0.955, 0.0), vec3(0.145, 0.10, 0.10)), 0.05);          // pelvis
-  t = smin(t, sdEll(qm - vec3(0.075, 0.92, -0.055), vec3(0.085, 0.09, 0.07)), 0.04);     // glutes
-  t = smin(t, sdEll(qm - vec3(0.085, 1.49, -0.03), vec3(0.112, 0.052, 0.066)), 0.045);   // traps
-  t = smin(t, sdRC(q, vec3(0.0, 1.47, -0.012), vec3(0.0, 1.63, 0.0), 0.07, 0.056), 0.03); // neck
-  // arms
-  vec3 a = qm - vec3(0.226, 1.43, 0.0); a.xy = rot(-uSway) * a.xy;
-  float ar = sdEll(a - vec3(-0.004, -0.008, 0.0), vec3(0.096, 0.102, 0.096));            // delts
-  ar = smin(ar, sdRC(a, vec3(0.006, -0.02, 0.0), vec3(0.058, -0.30, 0.02), 0.062, 0.047), 0.03);
-  ar = smin(ar, sdEll(a - vec3(0.034, -0.16, 0.036), vec3(0.061, 0.106, 0.064)), 0.03);   // biceps
-  ar = smin(ar, sdEll(a - vec3(0.028, -0.15, -0.032), vec3(0.061, 0.13, 0.06)), 0.03);    // triceps
-  ar = smin(ar, sdRC(a, vec3(0.058, -0.30, 0.02), vec3(0.082, -0.57, 0.062), 0.05, 0.032), 0.03); // forearm
-  ar = smin(ar, sdEll(a - vec3(0.066, -0.375, 0.032), vec3(0.053, 0.09, 0.056)), 0.03);
-  ar = smin(ar, sdEll(a - vec3(0.088, -0.635, 0.066), vec3(0.036, 0.062, 0.046)), 0.025); // hands
-  t = smin(t, ar, 0.035);
-  d = smin(d, t, 0.04);
+  float t = sdEll(q - vec3(0.0, 1.335, -0.005), vec3(0.19, 0.19, 0.125 + uBreath * 0.004)); // rib cage
+  t = smin(t, sdEll(qm - vec3(0.102, 1.378, 0.086), vec3(0.116, 0.082, 0.062 + uBreath * 0.003)), 0.014); // pecs
+  t = smin(t, sdRC(qm, vec3(0.205, 1.385, -0.03), vec3(0.105, 1.10, -0.005), 0.08, 0.04), 0.03); // lat wings (V-taper)
+  t = smin(t, sdRC(q, vec3(0.0, 0.99, 0.0), vec3(0.0, 1.17, 0.012), 0.112, 0.128), 0.05); // narrow waist
+  t = smin(t, sdEll(qm - vec3(0.04, 1.235, 0.104), vec3(0.037, 0.033, 0.032)), 0.008);  // abs (4 rows)
+  t = smin(t, sdEll(qm - vec3(0.041, 1.162, 0.11), vec3(0.038, 0.033, 0.032)), 0.008);
+  t = smin(t, sdEll(qm - vec3(0.041, 1.09, 0.11), vec3(0.038, 0.033, 0.03)), 0.008);
+  t = smin(t, sdEll(qm - vec3(0.036, 1.02, 0.1), vec3(0.034, 0.036, 0.026)), 0.01);
+  t = smin(t, sdEll(qm - vec3(0.108, 1.09, 0.035), vec3(0.042, 0.075, 0.062)), 0.02);  // obliques
+  t = smin(t, sdEll(qm - vec3(0.128, 1.235, 0.07), vec3(0.03, 0.06, 0.04)), 0.012);    // serratus
+  t = smin(t, sdEll(q - vec3(0.0, 0.955, -0.005), vec3(0.122, 0.088, 0.094)), 0.04);   // pelvis (narrow)
+  t = smin(t, sdEll(qm - vec3(0.063, 0.925, -0.055), vec3(0.072, 0.082, 0.064)), 0.03); // glutes
+  t = smin(t, sdRC(qm, vec3(0.02, 1.59, -0.025), vec3(0.205, 1.465, -0.02), 0.06, 0.052), 0.035); // traps slope
+  t = smin(t, sdRC(q, vec3(0.0, 1.46, -0.012), vec3(0.0, 1.625, 0.0), 0.088, 0.07), 0.03); // thick neck
+  // ── arms: flared out by the lats ──
+  vec3 a = qm - vec3(0.262, 1.425, 0.0); a.xy = rot(-uSway) * a.xy;
+  float ar = sdEll(a - vec3(0.0, -0.01, 0.0), vec3(0.112, 0.112, 0.108));               // capped delts
+  ar = smin(ar, sdRC(a, vec3(0.01, -0.03, 0.0), vec3(0.068, -0.29, 0.02), 0.07, 0.05), 0.025);
+  ar = smin(ar, sdEll(a - vec3(0.042, -0.162, 0.048), vec3(0.074, 0.108, 0.074)), 0.018); // biceps
+  ar = smin(ar, sdEll(a - vec3(0.032, -0.15, -0.042), vec3(0.074, 0.13, 0.07)), 0.018);   // triceps
+  ar = smin(ar, sdRC(a, vec3(0.068, -0.29, 0.02), vec3(0.112, -0.55, 0.062), 0.054, 0.034), 0.025); // forearm
+  ar = smin(ar, sdEll(a - vec3(0.08, -0.365, 0.034), vec3(0.062, 0.09, 0.062)), 0.02);
+  ar = smin(ar, sdEll(a - vec3(0.12, -0.612, 0.066), vec3(0.04, 0.062, 0.05)), 0.022);  // fists
+  t = smin(t, ar, 0.022);
+  d = smin(d, t, 0.035);
 
-  // head
-  vec3 h = q - vec3(0.0, 1.585, 0.0);
+  // ── head: square jaw, strong brow ──
+  vec3 h = q - vec3(0.0, 1.59, 0.0);
   h.xz = rot(-uHead.x) * h.xz; h.yz = rot(uHead.y) * h.yz;
   vec3 hm = vec3(abs(h.x), h.y, h.z);
-  float hd = sdEll(h - vec3(0.0, 0.122, 0.008), vec3(0.088, 0.112, 0.101));
-  hd = smin(hd, sdEll(h - vec3(0.0, 0.05, 0.036), vec3(0.068, 0.058, 0.074)), 0.03);    // jaw
-  hd = smin(hd, sdEll(h - vec3(0.0, 0.103, 0.104), vec3(0.014, 0.028, 0.02)), 0.01);    // nose
-  hd = smin(hd, sdEll(hm - vec3(0.034, 0.142, 0.083), vec3(0.03, 0.012, 0.02)), 0.015); // brow
-  hd = smin(hd, sdEll(hm - vec3(0.086, 0.11, 0.0), vec3(0.015, 0.03, 0.02)), 0.01);     // ears
-  d = smin(d, hd, 0.03);
+  float hd = sdEll(h - vec3(0.0, 0.118, 0.0), vec3(0.09, 0.11, 0.102));               // skull
+  hd = smin(hd, sdEll(h - vec3(0.0, 0.045, 0.03), vec3(0.08, 0.058, 0.078)), 0.045);    // square jaw
+  hd = smin(hd, sdEll(h - vec3(0.0, 0.142, 0.07), vec3(0.07, 0.022, 0.035)), 0.03);     // brow ridge
+  hd = smin(hd, sdEll(h - vec3(0.0, 0.098, 0.092), vec3(0.012, 0.026, 0.016)), 0.025);  // nose (subtle)
+  d = smin(d, hd, 0.028);
   return d;
 }
 
@@ -167,10 +171,10 @@ vec3 shadeBody(vec3 pw, vec3 rd, vec3 rp, vec3 n){
   // magenta hot spots at the joints (elbows, knees, shoulders, wrists)
   vec3 m = vec3(abs(rp.x), rp.y, rp.z);
   float hot = 0.0;
-  hot += exp(-dot(m - vec3(0.30, 1.13, 0.05), m - vec3(0.30, 1.13, 0.05)) * 900.0);
-  hot += exp(-dot(m - vec3(0.118, 0.50, 0.075), m - vec3(0.118, 0.50, 0.075)) * 2200.0) * 0.8;
-  hot += exp(-dot(m - vec3(0.20, 1.40, 0.08), m - vec3(0.20, 1.40, 0.08)) * 1400.0) * 0.8;
-  hot += exp(-dot(m - vec3(0.315, 0.86, 0.07), m - vec3(0.315, 0.86, 0.07)) * 1600.0) * 0.7;
+  hot += exp(-dot(m - vec3(0.33, 1.135, 0.05), m - vec3(0.33, 1.135, 0.05)) * 1100.0);
+  hot += exp(-dot(m - vec3(0.106, 0.50, 0.075), m - vec3(0.106, 0.50, 0.075)) * 2200.0) * 0.8;
+  hot += exp(-dot(m - vec3(0.24, 1.40, 0.095), m - vec3(0.24, 1.40, 0.095)) * 1400.0) * 0.8;
+  hot += exp(-dot(m - vec3(0.37, 0.875, 0.075), m - vec3(0.37, 0.875, 0.075)) * 1600.0) * 0.7;
   
   col += PINK * hot * (0.9 + 0.3 * sin(uTime * 5.0 + rp.y * 9.0)) * 1.4;
   return col;
@@ -410,7 +414,7 @@ void main(){
       gl.uniform1f(U.uTorso, torso);
       gl.uniform2f(U.uHead, headYaw * 0.75, headPitch);
       gl.uniform1f(U.uBreath, br);
-      gl.uniform1f(U.uSway, 0.02 + br * 0.012);
+      gl.uniform1f(U.uSway, 0.025 + br * 0.012);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       raf = requestAnimationFrame(frame);
     };
