@@ -109,7 +109,7 @@ const HormoneSplitHero = ({ onSchedule }) => {
 };
 
 const HormoneSection = ({ onSchedule }) => (
-  <section id="hormone" style={{ background: '#000', color: '#f5f5f7', padding: '120px 24px', position: 'relative', overflow: 'hidden' }}>
+  <section id="hormone" style={{ background: 'radial-gradient(70% 60% at 85% 20%, rgba(41,151,255,0.10) 0%, transparent 60%), #05070d', color: '#f5f5f7', padding: '120px 24px', position: 'relative', overflow: 'hidden' }}>
     {HORMONE_SITE.sectionImage && (
       <div className="hs-doc" aria-hidden="true">
         <div className="hs-doc-glow" />
@@ -149,8 +149,8 @@ const HormoneSection = ({ onSchedule }) => (
 
       <div className="hs-steps">
         {HORMONE_SITE.steps.map(s => (
-          <div key={s.n} style={{ background: '#161617', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 20, padding: '28px 24px' }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: '#2997ff', marginBottom: 18 }}>{s.n}</div>
+          <div key={s.n} style={{ background: 'linear-gradient(180deg, rgba(255,255,255,0.055) 0%, rgba(255,255,255,0.02) 100%)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 20, padding: '28px 24px' }}>
+            <div style={{ fontSize: 13, fontWeight: 500, color: '#6fe3ff', marginBottom: 18, fontFamily: '"JetBrains Mono", ui-monospace, monospace', letterSpacing: '0.12em' }}>{s.n}</div>
             <h3 style={{ fontSize: 19, fontWeight: 600, letterSpacing: '-0.015em', marginBottom: 10 }}>{s.title}</h3>
             <p style={{ fontSize: 14.5, color: 'rgba(255,255,255,0.6)', lineHeight: 1.55 }}>{s.body}</p>
           </div>
@@ -158,7 +158,7 @@ const HormoneSection = ({ onSchedule }) => (
       </div>
 
       <div className="hs-two">
-        <div style={{ background: '#161617', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 20, padding: '36px 32px' }}>
+        <div style={{ background: 'linear-gradient(180deg, rgba(255,255,255,0.055) 0%, rgba(255,255,255,0.02) 100%)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 20, padding: '36px 32px' }}>
           <h3 style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-0.02em', marginBottom: 20 }}>What's included</h3>
           <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 12 }}>
             {HORMONE_SITE.includes.map(i => (
@@ -194,4 +194,4 @@ const HormoneSection = ({ onSchedule }) => (
   </section>
 );
 
-Object.assign(window, { HormoneSplitHero, HormoneSection, HORMONE_SITE });
+Object.assign(window, { HormoneSplitHero, HormoneSection, HORMONE_SITE, ComingSoonBadge });
