@@ -2065,6 +2065,26 @@ const OrderForm = ({ userData, onOrderPlaced }) => {
       try {
         const summary = snap.cart.map(it => `• ${it.label} × ${it.qty}`).join('\n');
         const totalItems = snap.cart.reduce((s, it) => s + it.qty, 0);
+        // Card orders: a ready-to-copy block for creating the SwipeSimple
+        // invoice by hand (SwipeSimple has no API for invoices).
+        const isCardOrder = snap.chosenKind === 'invoice' || /card/i.test(snap.paymentMethodLabel || '');
+        const usd = (n) => `$${(Number(n) || 0).toFixed(2)}`;
+        const invoiceCopy = !isCardOrder ? '' : [
+          `Customer: ${userData?.name && userData.name !== userData?.email ? userData.name : '(no name on file)'}`,
+          `Email: ${userData?.email || '(none)'}`,
+          `Phone: ${snap.phone || '(none)'}`,
+          `Memo: Order ${snap.reference}`,
+          '',
+          ...snap.cart.map(it => {
+            const unit = priceFor(it.label).orig;
+            const name = it.label.replace(/\s*—\s*\$[\d,.]+\s*$/, '');
+            return `${name} — ${it.qty} × ${usd(unit)} = ${usd(unit * it.qty)}`;
+          }),
+          ...(couponActive && couponSavings > 0 ? [`Discount (${matchedCoupon.code}): −${usd(couponSavings)}`] : []),
+          `Tax (10%): ${usd(snap.taxAmount)}`,
+          `Shipping: ${usd(snap.shippingCost)}`,
+          `TOTAL: ${usd(snap.amountDue)}`,
+        ].join('\n');
         const notifyPayload = {
             _subject: `${savedAll ? '' : '⚠ NOT SAVED TO WEBSITE — '}New Order: ${snap.cart.length} item${snap.cart.length > 1 ? 's' : ''} (${totalItems} total)`,
             website_status: savedAll ? 'Saved to website' : `⚠ NOT SAVED TO WEBSITE (${saveError}). Restore it from Admin → All Orders.`,
@@ -2084,6 +2104,7 @@ const OrderForm = ({ userData, onOrderPlaced }) => {
             subtotal: `$${subtotalEffective.toFixed(2)}`,
             tax: `$${(snap.taxAmount || 0).toFixed(2)} (10%)`,
             order_total: `$${snap.amountDue.toFixed(2)}`,
+            invoice_copy: invoiceCopy,
             submitted_at: new Date().toLocaleString(),
           };
         let notified = false;
