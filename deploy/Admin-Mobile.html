@@ -467,11 +467,17 @@ select.field-input option { background: #1a1a1c; color: var(--ink); }
     return m ? parseFloat(m[1].replace(/,/g, '')) || 0 : 0;
   }
 
-  function couponMatchesLabel(coupon, label) {
+  // Same coupon rules as checkout (ClientPortal): no coupon on wholesale
+  // vial kits (saved as per-vial lines with a "WHOLESALE:" note) or on items
+  // already on sale (a `was` price set in Admin → Pricelist).
+  function couponMatchesLabel(coupon, label, order) {
     if (!coupon) return false;
-    if (coupon.scope === 'all') return true;
-    if (coupon.scope === 'retatrutide') return /\bretatrutide\b/i.test(label || '');
-    return false;
+    if (order && /WHOLESALE:/i.test(order.notes || '')) return false;
+    if (window.isReducedLabel && window.isReducedLabel(label)) return false;
+    if (!coupon.scope || coupon.scope === 'all') return true;
+    // Scopes store the peptide name (e.g. "ARA-290"), matched as a whole word.
+    const esc = String(coupon.scope).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp('\\b' + esc + '\\b', 'i').test(label || '');
   }
 
   function computeGroupTotals(groupOrders, couponsByCode) {
@@ -485,7 +491,7 @@ select.field-input option { background: #1a1a1c; color: var(--ink); }
       const qty = parseInt(o.quantity ?? o.qty ?? 1, 10) || 1;
       const price = priceFromLabel(label);
       original += price * qty;
-      if (coupon && coupon.kind === 'percent' && couponMatchesLabel(coupon, label)) {
+      if (coupon && coupon.kind === 'percent' && couponMatchesLabel(coupon, label, o)) {
         const pct = parseFloat(coupon.amount) || 0;
         afterPctDiscount += Math.max(0, price * (1 - pct / 100)) * qty;
       } else {
@@ -497,7 +503,7 @@ select.field-input option { background: #1a1a1c; color: var(--ink); }
       const matchingSubtotal = groupOrders.reduce((s, o) => {
         const label = o.product || o.item || '';
         const qty = parseInt(o.quantity ?? o.qty ?? 1, 10) || 1;
-        return couponMatchesLabel(coupon, label) ? s + priceFromLabel(label) * qty : s;
+        return couponMatchesLabel(coupon, label, o) ? s + priceFromLabel(label) * qty : s;
       }, 0);
       fixedDiscount = Math.min(matchingSubtotal, parseFloat(coupon.amount) || 0);
     }

@@ -183,8 +183,13 @@ function priceFromLabel(label) {
   return m ? parseFloat(m[1].replace(/,/g, '')) || 0 : 0;
 }
 
-function couponMatchesLabel(coupon, label) {
+// Same coupon rules as checkout (ClientPortal): no coupon on wholesale
+// vial kits (saved as per-vial lines with a "WHOLESALE:" note) or on items
+// already on sale (a `was` price set in Admin → Pricelist).
+function couponMatchesLabel(coupon, label, order) {
   if (!coupon) return false;
+  if (order && /WHOLESALE:/i.test(order.notes || '')) return false;
+  if (window.isReducedLabel && window.isReducedLabel(label)) return false;
   if (!coupon.scope || coupon.scope === 'all') return true;
   // Scopes store the peptide name (e.g. "ARA-290"); legacy keys like
   // 'retatrutide' / 'glutathione' / 'carnitine' match the same way.
@@ -207,7 +212,7 @@ function computeGroupTotals(groupOrders, couponsByCode) {
     const qty = parseInt(o.quantity ?? o.qty ?? 1, 10) || 1;
     const price = priceFromLabel(label);
     original += price * qty;
-    if (coupon && coupon.kind === 'percent' && couponMatchesLabel(coupon, label)) {
+    if (coupon && coupon.kind === 'percent' && couponMatchesLabel(coupon, label, o)) {
       const pct = parseFloat(coupon.amount) || 0;
       afterPctDiscount += Math.max(0, price * (1 - pct / 100)) * qty;
     } else {
@@ -219,7 +224,7 @@ function computeGroupTotals(groupOrders, couponsByCode) {
     const matchingSubtotal = groupOrders.reduce((s, o) => {
       const label = o.product || o.item || '';
       const qty = parseInt(o.quantity ?? o.qty ?? 1, 10) || 1;
-      return couponMatchesLabel(coupon, label) ? s + priceFromLabel(label) * qty : s;
+      return couponMatchesLabel(coupon, label, o) ? s + priceFromLabel(label) * qty : s;
     }, 0);
     fixedDiscount = Math.min(matchingSubtotal, parseFloat(coupon.amount) || 0);
   }
@@ -445,7 +450,7 @@ const OrdersTable = ({
                         const label = o.product || o.item || '—';
                         const qty = parseInt(o.quantity ?? o.qty ?? 1, 10) || 1;
                         const price = priceFromLabel(label);
-                        const matches = totals.coupon && totals.coupon.kind === 'percent' && couponMatchesLabel(totals.coupon, label);
+                        const matches = totals.coupon && totals.coupon.kind === 'percent' && couponMatchesLabel(totals.coupon, label, o);
                         const effPrice = matches
                           ? Math.max(0, price * (1 - (parseFloat(totals.coupon.amount) || 0) / 100))
                           : price;
