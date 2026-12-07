@@ -1902,6 +1902,7 @@ const OrderForm = ({ userData, onOrderPlaced }) => {
       shippingMethodDisplay: shippingMethod,
       shippingMethodFinal,
       shippingCost,
+      taxAmount,
       phone: phone.trim() || userData?.phone || null,
       couponCodeToStore: couponActive ? matchedCoupon.code : (couponCode.trim() || null),
       reference, amountDue,
@@ -1990,6 +1991,7 @@ const OrderForm = ({ userData, onOrderPlaced }) => {
               shipping_method:  snap.shippingMethodFinal || null,
               shipping_address: snap.shippingAddress,
               shipping_cost:    Number.isFinite(snap.shippingCost) ? snap.shippingCost : null,
+              tax_amount:       Number.isFinite(snap.taxAmount) ? snap.taxAmount : null,
               phone_at_order:   snap.phone,
               coupon_code:      snap.couponCodeToStore,
               order_reference:  snap.reference,
@@ -2080,6 +2082,7 @@ const OrderForm = ({ userData, onOrderPlaced }) => {
             shipping_cost: `$${(snap.shippingCost || 0).toFixed(2)}`,
             coupon_code: couponActive ? `${matchedCoupon.code} (${couponLabel}; saved $${couponSavings.toFixed(2)})` : (snap.couponCodeToStore || '(none)'),
             subtotal: `$${subtotalEffective.toFixed(2)}`,
+            tax: `$${(snap.taxAmount || 0).toFixed(2)} (10%)`,
             order_total: `$${snap.amountDue.toFixed(2)}`,
             submitted_at: new Date().toLocaleString(),
           };
@@ -2296,7 +2299,10 @@ const OrderForm = ({ userData, onOrderPlaced }) => {
   const cappedSavings = Math.min(rawSavingsBeforeCap, maxDiscountCap);
   const subtotalEffective = Math.max(0, subtotalOriginal - cappedSavings);
   const couponSavings = cappedSavings;
-  const cartTotal = subtotalEffective + shippingCost;
+  // Sales tax: 10% of the merchandise subtotal after coupons (shipping is not taxed).
+  const TAX_RATE = 0.10;
+  const taxAmount = Math.round(subtotalEffective * TAX_RATE * 100) / 100;
+  const cartTotal = subtotalEffective + taxAmount + shippingCost;
   const hasPrices = cart.length > 0 && cart.every(item => /\$[\d,.]+/.test(item.label));
 
   // Human-readable summary of the matched coupon (for the totals row).
@@ -2665,6 +2671,10 @@ const OrderForm = ({ userData, onOrderPlaced }) => {
                     <span>− ${couponSavings.toFixed(2)}</span>
                   </div>
                 )}
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'rgba(255,255,255,0.7)' }}>
+                  <span>Tax (10%)</span>
+                  <span style={{ color: '#f5f5f7' }}>${taxAmount.toFixed(2)}</span>
+                </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'rgba(255,255,255,0.7)' }}>
                   <span>Shipping</span>
                   <span style={{ color: shippingMethod ? '#f5f5f7' : 'rgba(255,255,255,0.4)' }}>

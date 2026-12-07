@@ -226,8 +226,9 @@ function computeGroupTotals(groupOrders, couponsByCode) {
   const subtotal = Math.max(0, afterPctDiscount - fixedDiscount);
   const discount = Math.max(0, original - subtotal);
   const shipping = Number(first.shipping_cost || 0) || 0;
-  const total = subtotal + shipping;
-  return { coupon, original, subtotal, discount, shipping, total };
+  const tax = Number(first.tax_amount || 0) || 0;   // null on orders placed before tax
+  const total = subtotal + tax + shipping;
+  return { coupon, original, subtotal, discount, shipping, tax, total };
 }
 
 // Group consecutive orders from the same checkout. The client portal inserts
@@ -513,6 +514,11 @@ const OrdersTable = ({
                     {totals.discount > 0 && (
                       <div style={{ fontSize: 11, color: '#7be39a', marginTop: 2 }}>
                         −${totals.discount.toFixed(2)} off
+                      </div>
+                    )}
+                    {totals.tax > 0 && (
+                      <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)', marginTop: 2 }}>
+                        incl. ${totals.tax.toFixed(2)} tax
                       </div>
                     )}
                     {totals.shipping > 0 && (
