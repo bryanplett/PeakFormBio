@@ -1902,6 +1902,7 @@ const OrderForm = ({ userData, onOrderPlaced }) => {
       shippingMethodDisplay: shippingMethod,
       shippingMethodFinal,
       shippingCost,
+      taxAmount,
       phone: phone.trim() || userData?.phone || null,
       couponCodeToStore: couponActive ? matchedCoupon.code : (couponCode.trim() || null),
       reference, amountDue,
@@ -1990,6 +1991,7 @@ const OrderForm = ({ userData, onOrderPlaced }) => {
               shipping_method:  snap.shippingMethodFinal || null,
               shipping_address: snap.shippingAddress,
               shipping_cost:    Number.isFinite(snap.shippingCost) ? snap.shippingCost : null,
+              tax_amount:       Number.isFinite(snap.taxAmount) ? snap.taxAmount : null,
               phone_at_order:   snap.phone,
               coupon_code:      snap.couponCodeToStore,
               order_reference:  snap.reference,
@@ -2063,6 +2065,26 @@ const OrderForm = ({ userData, onOrderPlaced }) => {
       try {
         const summary = snap.cart.map(it => `• ${it.label} × ${it.qty}`).join('\n');
         const totalItems = snap.cart.reduce((s, it) => s + it.qty, 0);
+        // Card orders: a ready-to-copy block for creating the SwipeSimple
+        // invoice by hand (SwipeSimple has no API for invoices).
+        const isCardOrder = snap.chosenKind === 'invoice' || /card/i.test(snap.paymentMethodLabel || '');
+        const usd = (n) => `$${(Number(n) || 0).toFixed(2)}`;
+        const invoiceCopy = !isCardOrder ? '' : [
+          `Customer: ${userData?.name && userData.name !== userData?.email ? userData.name : '(no name on file)'}`,
+          `Email: ${userData?.email || '(none)'}`,
+          `Phone: ${snap.phone || '(none)'}`,
+          `Memo: Order ${snap.reference}`,
+          '',
+          ...snap.cart.map(it => {
+            const unit = priceFor(it.label).orig;
+            const name = it.label.replace(/\s*—\s*\$[\d,.]+\s*$/, '');
+            return `${name} — ${it.qty} × ${usd(unit)} = ${usd(unit * it.qty)}`;
+          }),
+          ...(couponActive && couponSavings > 0 ? [`Discount (${matchedCoupon.code}): −${usd(couponSavings)}`] : []),
+          `Tax (10%): ${usd(snap.taxAmount)}`,
+          `Shipping: ${usd(snap.shippingCost)}`,
+          `TOTAL: ${usd(snap.amountDue)}`,
+        ].join('\n');
         const notifyPayload = {
             _subject: `${savedAll ? '' : '⚠ NOT SAVED TO WEBSITE — '}New Order: ${snap.cart.length} item${snap.cart.length > 1 ? 's' : ''} (${totalItems} total)`,
             website_status: savedAll ? 'Saved to website' : `⚠ NOT SAVED TO WEBSITE (${saveError}). Restore it from Admin → All Orders.`,
@@ -2080,7 +2102,9 @@ const OrderForm = ({ userData, onOrderPlaced }) => {
             shipping_cost: `$${(snap.shippingCost || 0).toFixed(2)}`,
             coupon_code: couponActive ? `${matchedCoupon.code} (${couponLabel}; saved $${couponSavings.toFixed(2)})` : (snap.couponCodeToStore || '(none)'),
             subtotal: `$${subtotalEffective.toFixed(2)}`,
+            tax: `$${(snap.taxAmount || 0).toFixed(2)} (10%)`,
             order_total: `$${snap.amountDue.toFixed(2)}`,
+            invoice_copy: invoiceCopy,
             submitted_at: new Date().toLocaleString(),
           };
         let notified = false;
@@ -2305,7 +2329,10 @@ const OrderForm = ({ userData, onOrderPlaced }) => {
   const cappedSavings = Math.min(rawSavingsBeforeCap, maxDiscountCap);
   const subtotalEffective = Math.max(0, subtotalOriginal - cappedSavings);
   const couponSavings = cappedSavings;
-  const cartTotal = subtotalEffective + shippingCost;
+  // Sales tax: 10% of the merchandise subtotal after coupons (shipping is not taxed).
+  const TAX_RATE = 0.10;
+  const taxAmount = Math.round(subtotalEffective * TAX_RATE * 100) / 100;
+  const cartTotal = subtotalEffective + taxAmount + shippingCost;
   const hasPrices = cart.length > 0 && cart.every(item => /\$[\d,.]+/.test(item.label));
 
   // Human-readable summary of the matched coupon (for the totals row).
@@ -2444,7 +2471,7 @@ const OrderForm = ({ userData, onOrderPlaced }) => {
               }}>{cart.reduce((s, c) => s + c.qty, 0)}</span>
               Review order
             </span>
-            <span style={{ fontWeight: 600 }}>${Math.round(subtotalEffective)}</span>
+            <span style={{ fontWeight: 600 }}>${cartTotal.toFixed(2)}</span>
           </button>
         </div>
       )}
@@ -2688,6 +2715,10 @@ const OrderForm = ({ userData, onOrderPlaced }) => {
                     <span>− ${couponSavings.toFixed(2)}</span>
                   </div>
                 )}
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'rgba(255,255,255,0.7)' }}>
+                  <span>Tax (10%)</span>
+                  <span style={{ color: '#f5f5f7' }}>${taxAmount.toFixed(2)}</span>
+                </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'rgba(255,255,255,0.7)' }}>
                   <span>Shipping</span>
                   <span style={{ color: shippingMethod ? '#f5f5f7' : 'rgba(255,255,255,0.4)' }}>

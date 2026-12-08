@@ -511,8 +511,9 @@ select.field-input option { background: #1a1a1c; color: var(--ink); }
     const subtotal = Math.max(0, afterPctDiscount - fixedDiscount);
     const discount = Math.max(0, original - subtotal);
     const shipping = Number(first.shipping_cost || 0) || 0;
-    const total = subtotal + shipping;
-    return { coupon, original, subtotal, discount, shipping, total };
+    const tax = Number(first.tax_amount || 0) || 0;   // null on orders placed before tax
+    const total = subtotal + tax + shipping;
+    return { coupon, original, subtotal, discount, shipping, tax, total };
   }
 
   function groupOrders(sorted) {
@@ -963,6 +964,10 @@ function OrderSheet({ group, client, couponsByCode, sb, onClose, onChanged }) {
         {totals.discount > 0 && (
           <div className="kv"><span className="kv__k">Discount{totals.coupon ? ` (${first.coupon_code})` : ''}</span>
             <span className="kv__v" style={{ color: '#7be39a' }}>−{fmtMoney(totals.discount)}</span></div>
+        )}
+        {totals.tax > 0 && (
+          <div className="kv"><span className="kv__k">Tax</span>
+            <span className="kv__v">{fmtMoney(totals.tax)}</span></div>
         )}
         {totals.shipping > 0 && (
           <div className="kv"><span className="kv__k">Shipping{first.shipping_method ? ` · ${first.shipping_method}` : ''}</span>
