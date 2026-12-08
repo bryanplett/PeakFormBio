@@ -2221,9 +2221,14 @@ const OrderForm = ({ userData, onOrderPlaced }) => {
   const isReducedLine = (label) => !!(window.isReducedLabel && window.isReducedLabel(label));
   const couponOverridesSale = !!(matchedCoupon && matchedCoupon.apply_to_reduced);
   const cartHasReduced = cart.some(it => isReducedLine(it.label));
+  // Accessory kits are sold at cost to go with a vial — never discounted, and
+  // the sale-price override doesn't reach them either.
+  const isAccessoryKitLine = (label) => /accessory\s*(kit|pack)/i.test(String(label || ''));
+  const cartHasAccessoryKit = cart.some(it => isAccessoryKitLine(it.label));
   const lineMatchesCoupon = (label) => {
     if (!matchedCoupon) return false;
     if (isVialKit(label)) return false;
+    if (isAccessoryKitLine(label)) return false;
     if (isReducedLine(label) && !couponOverridesSale) return false;
     if (matchedCoupon.scope === 'all') return true;
     const scope = matchedCoupon.scope || '';
@@ -2651,9 +2656,18 @@ const OrderForm = ({ userData, onOrderPlaced }) => {
                     : '.'}
                 </p>
               )}
-              {couponActive && couponSavings > 0 && cartHasVialKit && (
+              {couponActive && couponSavings > 0 && (cartHasVialKit || cartHasAccessoryKit) && (
                 <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginTop: 4, letterSpacing: '-0.1px' }}>
-                  Vial kits are already discounted and aren’t included in coupon savings.
+                  {cartHasVialKit && cartHasAccessoryKit
+                    ? 'Vial kits and accessory kits aren’t included in coupon savings.'
+                    : cartHasVialKit
+                      ? 'Vial kits are already discounted and aren’t included in coupon savings.'
+                      : 'Accessory kits aren’t included in coupon savings.'}
+                </p>
+              )}
+              {couponActive && couponSavings > 0 && shippingCost > 0 && (
+                <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', marginTop: 4, letterSpacing: '-0.1px' }}>
+                  Shipping isn’t discounted.
                 </p>
               )}
             </div>

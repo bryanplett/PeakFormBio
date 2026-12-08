@@ -185,6 +185,12 @@ function priceFromLabel(label) {
 
 function couponMatchesLabel(coupon, label) {
   if (!coupon) return false;
+  // Mirrors ClientPortal.html so admin totals equal what the customer paid:
+  // wholesale vial kits, accessory kits, and anything already reduced are
+  // excluded — the last unless the coupon has "Override sale-price lock".
+  if ((window.PFB_KIT_INFO || {})[label]) return false;
+  if (/accessory\s*(kit|pack)/i.test(label || '')) return false;
+  if (!coupon.apply_to_reduced && window.isReducedLabel && window.isReducedLabel(label)) return false;
   if (!coupon.scope || coupon.scope === 'all') return true;
   // Scopes store the peptide name (e.g. "ARA-290"); legacy keys like
   // 'retatrutide' / 'glutathione' / 'carnitine' match the same way.

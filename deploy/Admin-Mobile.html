@@ -468,9 +468,17 @@ select.field-input option { background: #1a1a1c; color: var(--ink); }
 
   function couponMatchesLabel(coupon, label) {
     if (!coupon) return false;
-    if (coupon.scope === 'all') return true;
-    if (coupon.scope === 'retatrutide') return /\bretatrutide\b/i.test(label || '');
-    return false;
+    // Mirrors ClientPortal.html so admin totals equal what the customer paid:
+    // wholesale vial kits, accessory kits, and anything already reduced are
+    // excluded — the last unless the coupon has "Override sale-price lock".
+    if ((window.PFB_KIT_INFO || {})[label]) return false;
+    if (/accessory\s*(kit|pack)/i.test(label || '')) return false;
+    if (!coupon.apply_to_reduced && window.isReducedLabel && window.isReducedLabel(label)) return false;
+    if (!coupon.scope || coupon.scope === 'all') return true;
+    // Scopes store the peptide name (e.g. "ARA-290"); legacy keys like
+    // 'retatrutide' / 'glutathione' / 'carnitine' match the same way.
+    const esc = String(coupon.scope).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp('\\b' + esc + '\\b', 'i').test(label || '');
   }
 
   function computeGroupTotals(groupOrders, couponsByCode) {
