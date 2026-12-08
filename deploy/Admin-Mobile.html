@@ -359,7 +359,6 @@ select.field-input option { background: #1a1a1c; color: var(--ink); }
 .tile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .tile {
   background: var(--surface); border: 1px solid var(--hair);
-  color: var(--ink); text-align: left; /* buttons don't inherit text color on Android */
   border-radius: var(--radius-sm); padding: 18px 16px;
   display: flex; flex-direction: column; gap: 12px; cursor: pointer;
   min-height: 96px; justify-content: space-between;
@@ -467,17 +466,11 @@ select.field-input option { background: #1a1a1c; color: var(--ink); }
     return m ? parseFloat(m[1].replace(/,/g, '')) || 0 : 0;
   }
 
-  // Same coupon rules as checkout (ClientPortal): no coupon on wholesale
-  // vial kits (saved as per-vial lines with a "WHOLESALE:" note) or on items
-  // already on sale (a `was` price set in Admin → Pricelist).
-  function couponMatchesLabel(coupon, label, order) {
+  function couponMatchesLabel(coupon, label) {
     if (!coupon) return false;
-    if (order && /WHOLESALE:/i.test(order.notes || '')) return false;
-    if (window.isReducedLabel && window.isReducedLabel(label)) return false;
-    if (!coupon.scope || coupon.scope === 'all') return true;
-    // Scopes store the peptide name (e.g. "ARA-290"), matched as a whole word.
-    const esc = String(coupon.scope).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return new RegExp('\\b' + esc + '\\b', 'i').test(label || '');
+    if (coupon.scope === 'all') return true;
+    if (coupon.scope === 'retatrutide') return /\bretatrutide\b/i.test(label || '');
+    return false;
   }
 
   function computeGroupTotals(groupOrders, couponsByCode) {
@@ -491,7 +484,7 @@ select.field-input option { background: #1a1a1c; color: var(--ink); }
       const qty = parseInt(o.quantity ?? o.qty ?? 1, 10) || 1;
       const price = priceFromLabel(label);
       original += price * qty;
-      if (coupon && coupon.kind === 'percent' && couponMatchesLabel(coupon, label, o)) {
+      if (coupon && coupon.kind === 'percent' && couponMatchesLabel(coupon, label)) {
         const pct = parseFloat(coupon.amount) || 0;
         afterPctDiscount += Math.max(0, price * (1 - pct / 100)) * qty;
       } else {
@@ -503,16 +496,15 @@ select.field-input option { background: #1a1a1c; color: var(--ink); }
       const matchingSubtotal = groupOrders.reduce((s, o) => {
         const label = o.product || o.item || '';
         const qty = parseInt(o.quantity ?? o.qty ?? 1, 10) || 1;
-        return couponMatchesLabel(coupon, label, o) ? s + priceFromLabel(label) * qty : s;
+        return couponMatchesLabel(coupon, label) ? s + priceFromLabel(label) * qty : s;
       }, 0);
       fixedDiscount = Math.min(matchingSubtotal, parseFloat(coupon.amount) || 0);
     }
     const subtotal = Math.max(0, afterPctDiscount - fixedDiscount);
     const discount = Math.max(0, original - subtotal);
     const shipping = Number(first.shipping_cost || 0) || 0;
-    const tax = Number(first.tax_amount || 0) || 0;   // null on orders placed before tax
-    const total = subtotal + tax + shipping;
-    return { coupon, original, subtotal, discount, shipping, tax, total };
+    const total = subtotal + shipping;
+    return { coupon, original, subtotal, discount, shipping, total };
   }
 
   function groupOrders(sorted) {
@@ -635,7 +627,7 @@ select.field-input option { background: #1a1a1c; color: var(--ink); }
 <script type="text/babel" src="workout-builder.jsx"></script>
 <script type="text/babel" src="profile-editor.jsx"></script>
 <script type="text/babel" src="client-invite.jsx"></script>
-<script type="text/babel" src="coupons-manager.jsx"></script>
+<script type="text/babel" src="coupons-manager.jsx?v=20261207"></script>
 <script type="text/babel" src="inventory-manager.jsx"></script>
 <script src="recon-presets.js"></script>
 <script src="accessory-kits.js?v=2"></script>
@@ -963,10 +955,6 @@ function OrderSheet({ group, client, couponsByCode, sb, onClose, onChanged }) {
         {totals.discount > 0 && (
           <div className="kv"><span className="kv__k">Discount{totals.coupon ? ` (${first.coupon_code})` : ''}</span>
             <span className="kv__v" style={{ color: '#7be39a' }}>−{fmtMoney(totals.discount)}</span></div>
-        )}
-        {totals.tax > 0 && (
-          <div className="kv"><span className="kv__k">Tax</span>
-            <span className="kv__v">{fmtMoney(totals.tax)}</span></div>
         )}
         {totals.shipping > 0 && (
           <div className="kv"><span className="kv__k">Shipping{first.shipping_method ? ` · ${first.shipping_method}` : ''}</span>
@@ -1953,35 +1941,16 @@ window.MOrders = { OrdersScreen, OrderCard, OrderSheet, UnsavedOrders };
     const [ordersFilter, setOrdersFilter] = React.useState('all');
     const [reloadKey, setReloadKey] = React.useState(0);
 
-    // A saved login expires after 30 days. When it does, every request comes
-    // back 401 and the screens just show zeros, so send the admin to sign in.
-    const expireSession = React.useCallback(async () => {
-      await sb.auth.signOut(); setUser(null); setClients(null); setTab('home');
-    }, []);
-    const sessionIsValid = async () => {
-      const { data: { session } } = await sb.auth.getSession();
-      if (!session || !session.access_token) return false;
-      try {
-        const r = await fetch('/api/auth/me', { headers: { Authorization: 'Bearer ' + session.access_token } });
-        if (r.status === 401 || r.status === 403) return false;
-        if (!r.ok) return true; // server hiccup: keep the session, don't log out
-        const me = await r.json().catch(() => null);
-        return !!(me && me.role === 'admin');
-      } catch (e) { return true; } // offline: keep the session
-    };
-
     const loadClients = React.useCallback(async () => {
-      const { data, error } = await sb.from('clients').select('*').order('created_at', { ascending: false });
-      if (error && !(await sessionIsValid())) { await expireSession(); return; }
+      const { data } = await sb.from('clients').select('*').order('created_at', { ascending: false });
       setClients(data || []);
-    }, [expireSession]);
+    }, []);
 
     React.useEffect(() => {
       (async () => {
         if (window.loadPricelists) { try { await window.loadPricelists(sb); } catch (e) {} }
         const { data: { session } } = await sb.auth.getSession();
         if (session && session.user && session.user.role === 'admin') {
-          if (!(await sessionIsValid())) { await sb.auth.signOut(); setLoading(false); return; }
           setUser(session.user);
           await loadClients();
         }
