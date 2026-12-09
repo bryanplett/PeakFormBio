@@ -190,12 +190,11 @@
 
   /* ───── Programs ───── */
   .pg-section { padding: 130px 32px; position: relative; }
-  .pg-row { display: grid; grid-template-columns: 1.35fr 1fr; gap: 64px; align-items: center; max-width: 1280px; margin: 0 auto; }
-  .pg-row.flip { grid-template-columns: 1fr 1.35fr; }
+  .pg-row { display: grid; grid-template-columns: 0.8fr 1fr; gap: 64px; align-items: center; max-width: 1280px; margin: 0 auto; }
+  .pg-row.flip { grid-template-columns: 1fr 0.8fr; }
   .pg-row.flip .pg-media { order: 2; }
-  .pg-media { position: relative; border-radius: 24px; overflow: hidden; aspect-ratio: 3 / 2; background: #111; }
-  .pg-media img { position: absolute; left: 0; right: 0; top: -10%; width: 100%; height: 120%; object-fit: cover; will-change: transform; transition: scale 1.2s var(--ease); }
-  .pg-media:hover img { scale: 1.05; }
+  .pg-media { position: relative; border-radius: 24px; overflow: hidden; aspect-ratio: 2 / 3; max-height: 82vh; width: 100%; justify-self: center; background: #111; }
+  .pg-media img { position: absolute; left: 0; right: 0; top: -4%; width: 100%; height: 108%; object-fit: cover; will-change: transform; }
   .pg-media::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 50%, rgba(6,7,8,0.8) 100%); pointer-events: none; }
   .pg-tag { position: absolute; left: 20px; bottom: 18px; z-index: 2; display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #fff; }
   .pg-tag span { width: 42px; height: 42px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: rgba(6,7,8,0.6); border: 1px solid var(--line-blue); backdrop-filter: blur(8px); }
@@ -207,6 +206,7 @@
   @media (max-width: 900px) {
     .pg-row, .pg-row.flip { grid-template-columns: 1fr; gap: 28px; }
     .pg-row.flip .pg-media { order: 0; }
+    .pg-media { max-height: none; }
     .pg-section { padding: 72px 20px !important; }
     .pg-num { font-size: 80px; }
     .pg-headline { font-size: clamp(40px, 12.5vw, 64px); }
@@ -626,7 +626,7 @@ const PillarTile = ({ id, index, icon, headline, tagline, body, features, onSche
 <section id={id} className="pg-section" style={{ background: index % 2 ? 'var(--bg-2)' : 'var(--bg)' }}>
     <div className={'pg-row' + (flip ? ' flip' : '')}>
       <div className="pg-media rv-img">
-        {bgImage && <img src={bgImage} alt="" aria-hidden="true" data-parallax="0.6" style={{ objectPosition: imgPosition }} loading="lazy" />}
+        {bgImage && <img src={bgImage} alt="" aria-hidden="true" data-parallax="0.2" style={{ objectPosition: imgPosition }} loading="lazy" />}
         <div className="pg-tag"><span>{icon}</span>{id}</div>
       </div>
       <div>
@@ -1006,8 +1006,8 @@ const App = () => {
   const pillars = [
   {
     id: 'supplementation',
-    bgImage: 'assets/gym-supp.webp',
-    imgPosition: 'center 20%',
+    bgImage: 'assets/sec-supplement.webp',
+    imgPosition: 'center center',
     icon: <SupplementIcon color="#6fe3ff" />,
     headline: 'Supplementation.',
     tagline: 'Evidence-based. Precisely dosed.',
@@ -1016,8 +1016,8 @@ const App = () => {
   },
   {
     id: 'fitness',
-    bgImage: 'assets/gym-train.webp',
-    imgPosition: 'center 20%',
+    bgImage: 'assets/sec-fitness.webp',
+    imgPosition: 'center center',
     flip: true,
     icon: <FitnessIcon color="#6fe3ff" />,
     headline: 'Fitness.',
@@ -1027,8 +1027,8 @@ const App = () => {
   },
   {
     id: 'nutrition',
-    bgImage: 'assets/gym-nutrition.webp',
-    imgPosition: 'center 55%',
+    bgImage: 'assets/sec-nutrition.webp',
+    imgPosition: 'center center',
     icon: <NutritionIcon color="#6fe3ff" />,
     headline: 'Nutrition.',
     tagline: 'Food as a system.',
