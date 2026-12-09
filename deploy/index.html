@@ -158,9 +158,13 @@
   .hx-slides { position: absolute; inset: -3%; z-index: -3; will-change: transform; transition: transform 0.6s var(--ease); }
   .hx-slide { position: absolute; inset: 0; opacity: 0; transition: opacity 1.6s ease; }
   .hx-slide.on { opacity: 1; }
-  .hx-slide img { width: 100%; height: 100%; object-fit: cover; }
+  .hx-slide img, .hx-slide video { width: 100%; height: 100%; object-fit: cover; display: block; }
   .hx-slide.on img { animation: kb0 9s linear both; }
   .hx-slide.alt.on img { animation-name: kb1; }
+  /* Desktop: mirror the clip so the athlete stands in the open space right of the headline */
+  .hx-vid { position: absolute; inset: 0; transform: scaleX(-1); }
+  .hx-vid video { object-position: 50% center; }
+  @media (max-width: 760px) { .hx-vid { transform: none; } .hx-vid video { object-position: 39% center; } }
   .hx-shade { position: absolute; inset: 0; z-index: -2; pointer-events: none;
     background:
       linear-gradient(90deg, rgba(6,7,8,0.92) 0%, rgba(6,7,8,0.62) 38%, rgba(6,7,8,0.08) 70%, rgba(6,7,8,0.3) 100%),
@@ -509,7 +513,8 @@ const LiveHud = () => {
 // ─── Hero ─────────────────────────────────────────────────────────────────────
 const SLIDES = [
   { label: 'Strength', src: 'assets/gym-duo.webp', srcSm: 'assets/gym-duo-1200.webp', pos: '58% center' },
-  { label: 'Conditioning', src: 'assets/gym-floor.webp', pos: '70% center' },
+  // Live slide: he turns his head to meet the viewer, then holds the look (plays once per visit to the slide)
+  { label: 'Conditioning', src: 'assets/gym-floor.webp', video: 'assets/gym-turn.mp4', poster: 'assets/gym-turn-poster.webp', pos: '58% center', dur: 10000 },
   { label: 'Performance', src: 'assets/gym-dip.webp', pos: '60% center' },
 ];
 
@@ -523,7 +528,7 @@ const Hero = ({ onSchedule }) => {
 
   React.useEffect(() => {
     if (REDUCED) return;
-    const t = setTimeout(() => setIdx(i => (i + 1) % SLIDES.length), 7000);
+    const t = setTimeout(() => setIdx(i => (i + 1) % SLIDES.length), SLIDES[idx].dur || 7000);
     return () => clearTimeout(t);
   }, [idx, tick]);
 
@@ -542,16 +547,31 @@ const Hero = ({ onSchedule }) => {
 
   const go = (i) => { setIdx(i); setTick(t => t + 1); };
 
+  // Restart a slide's video from the first frame each time it comes on screen
+  const vidRefs = React.useRef([]);
+  React.useEffect(() => {
+    vidRefs.current.forEach((v, i) => {
+      if (!v) return;
+      if (i === idx) { try { v.currentTime = 0; } catch (e) {} const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+      else v.pause();
+    });
+  }, [idx, tick]);
+
   return (
     <section id="top" ref={secRef} className="hx">
       <div className="hx-slides" ref={slidesRef}>
         {SLIDES.map((s, i) =>
           <div key={s.src} className={'hx-slide' + (i % 2 ? ' alt' : '') + (i === idx ? ' on' : '')} aria-hidden={i !== idx}>
+            {s.video && !REDUCED ?
+              <div className="hx-vid">
+                <video ref={el => (vidRefs.current[i] = el)} src={s.video} poster={s.poster} muted playsInline preload="auto"
+                  disablePictureInPicture aria-hidden="true" />
+              </div> :
             <picture>
               {s.srcSm && <source media="(max-width: 760px)" srcSet={s.srcSm} />}
               <img src={s.src} alt={i === 0 ? 'A muscular man squatting a loaded barbell beside a woman training with dumbbells in the gym' : ''} style={{ objectPosition: s.pos }}
                 loading={i === 0 ? 'eager' : 'lazy'} />
-            </picture>
+            </picture>}
           </div>
         )}
       </div>
@@ -607,7 +627,7 @@ const Hero = ({ onSchedule }) => {
             {SLIDES.map((s, i) =>
               <button key={s.label} role="tab" aria-selected={i === idx} className={'hx-pg' + (i === idx ? ' on' : '')} onClick={() => go(i)}>
                 <b>0{i + 1}</b>{s.label}
-                <span className="pbar"><i key={i === idx ? idx + '-' + tick : 'x'} /></span>
+                <span className="pbar"><i key={i === idx ? idx + '-' + tick : 'x'} style={s.dur ? { animationDuration: s.dur + 'ms' } : undefined} /></span>
               </button>
             )}
           </div>
