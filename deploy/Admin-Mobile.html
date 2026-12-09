@@ -468,9 +468,17 @@ select.field-input option { background: #1a1a1c; color: var(--ink); }
 
   function couponMatchesLabel(coupon, label) {
     if (!coupon) return false;
-    if (coupon.scope === 'all') return true;
-    if (coupon.scope === 'retatrutide') return /\bretatrutide\b/i.test(label || '');
-    return false;
+    // Mirrors ClientPortal.html so admin totals equal what the customer paid:
+    // wholesale vial kits, accessory kits, and anything already reduced are
+    // excluded — the last unless the coupon has "Override sale-price lock".
+    if ((window.PFB_KIT_INFO || {})[label]) return false;
+    if (/accessory\s*(kit|pack)/i.test(label || '')) return false;
+    if (!coupon.apply_to_reduced && window.isReducedLabel && window.isReducedLabel(label)) return false;
+    if (!coupon.scope || coupon.scope === 'all') return true;
+    // Scopes store the peptide name (e.g. "ARA-290"); legacy keys like
+    // 'retatrutide' / 'glutathione' / 'carnitine' match the same way.
+    const esc = String(coupon.scope).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp('\\b' + esc + '\\b', 'i').test(label || '');
   }
 
   function computeGroupTotals(groupOrders, couponsByCode) {
@@ -503,8 +511,9 @@ select.field-input option { background: #1a1a1c; color: var(--ink); }
     const subtotal = Math.max(0, afterPctDiscount - fixedDiscount);
     const discount = Math.max(0, original - subtotal);
     const shipping = Number(first.shipping_cost || 0) || 0;
-    const total = subtotal + shipping;
-    return { coupon, original, subtotal, discount, shipping, total };
+    const tax = Number(first.tax_amount || 0) || 0;   // null on orders placed before tax
+    const total = subtotal + tax + shipping;
+    return { coupon, original, subtotal, discount, shipping, tax, total };
   }
 
   function groupOrders(sorted) {
@@ -627,7 +636,7 @@ select.field-input option { background: #1a1a1c; color: var(--ink); }
 <script type="text/babel" src="workout-builder.jsx"></script>
 <script type="text/babel" src="profile-editor.jsx"></script>
 <script type="text/babel" src="client-invite.jsx"></script>
-<script type="text/babel" src="coupons-manager.jsx"></script>
+<script type="text/babel" src="coupons-manager.jsx?v=20261207"></script>
 <script type="text/babel" src="inventory-manager.jsx"></script>
 <script src="recon-presets.js"></script>
 <script src="accessory-kits.js?v=2"></script>
@@ -955,6 +964,10 @@ function OrderSheet({ group, client, couponsByCode, sb, onClose, onChanged }) {
         {totals.discount > 0 && (
           <div className="kv"><span className="kv__k">Discount{totals.coupon ? ` (${first.coupon_code})` : ''}</span>
             <span className="kv__v" style={{ color: '#7be39a' }}>−{fmtMoney(totals.discount)}</span></div>
+        )}
+        {totals.tax > 0 && (
+          <div className="kv"><span className="kv__k">Tax</span>
+            <span className="kv__v">{fmtMoney(totals.tax)}</span></div>
         )}
         {totals.shipping > 0 && (
           <div className="kv"><span className="kv__k">Shipping{first.shipping_method ? ` · ${first.shipping_method}` : ''}</span>

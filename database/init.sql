@@ -69,6 +69,7 @@ CREATE TABLE IF NOT EXISTS orders (
   shipping_method   text,
   shipping_address  text,
   shipping_cost     numeric(10,2),
+  tax_amount        numeric(10,2),
   phone_at_order    text,
   coupon_code       text,
   inventory_applied boolean DEFAULT false,

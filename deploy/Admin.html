@@ -30,7 +30,7 @@
 <script type="text/babel" src="profile-editor.jsx"></script>
 <script type="text/babel" src="portal-access.jsx?v=1"></script>
 <script type="text/babel" src="client-invite.jsx?v=2"></script>
-<script type="text/babel" src="coupons-manager.jsx?v=20260821"></script>
+<script type="text/babel" src="coupons-manager.jsx?v=20261207"></script>
 <script type="text/babel" src="fulfillment-tally.jsx"></script>
 <script src="accessory-kits.js?v=2"></script>
 <script src="fulfillment-rules.js?v=1"></script>
@@ -185,6 +185,12 @@ function priceFromLabel(label) {
 
 function couponMatchesLabel(coupon, label) {
   if (!coupon) return false;
+  // Mirrors ClientPortal.html so admin totals equal what the customer paid:
+  // wholesale vial kits, accessory kits, and anything already reduced are
+  // excluded — the last unless the coupon has "Override sale-price lock".
+  if ((window.PFB_KIT_INFO || {})[label]) return false;
+  if (/accessory\s*(kit|pack)/i.test(label || '')) return false;
+  if (!coupon.apply_to_reduced && window.isReducedLabel && window.isReducedLabel(label)) return false;
   if (!coupon.scope || coupon.scope === 'all') return true;
   // Scopes store the peptide name (e.g. "ARA-290"); legacy keys like
   // 'retatrutide' / 'glutathione' / 'carnitine' match the same way.
@@ -226,8 +232,9 @@ function computeGroupTotals(groupOrders, couponsByCode) {
   const subtotal = Math.max(0, afterPctDiscount - fixedDiscount);
   const discount = Math.max(0, original - subtotal);
   const shipping = Number(first.shipping_cost || 0) || 0;
-  const total = subtotal + shipping;
-  return { coupon, original, subtotal, discount, shipping, total };
+  const tax = Number(first.tax_amount || 0) || 0;   // null on orders placed before tax
+  const total = subtotal + tax + shipping;
+  return { coupon, original, subtotal, discount, shipping, tax, total };
 }
 
 // Group consecutive orders from the same checkout. The client portal inserts
@@ -513,6 +520,11 @@ const OrdersTable = ({
                     {totals.discount > 0 && (
                       <div style={{ fontSize: 11, color: '#7be39a', marginTop: 2 }}>
                         −${totals.discount.toFixed(2)} off
+                      </div>
+                    )}
+                    {totals.tax > 0 && (
+                      <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)', marginTop: 2 }}>
+                        incl. ${totals.tax.toFixed(2)} tax
                       </div>
                     )}
                     {totals.shipping > 0 && (

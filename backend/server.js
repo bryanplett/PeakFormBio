@@ -412,11 +412,12 @@ app.post('/api/public/order-notify', async (req, res) => {
     const label = {
       website_status: 'Website', order_reference: 'Order', client_name: 'Client', client_email: 'Email', client_phone: 'Phone',
       payment_method: 'Payment', shipping_method: 'Pickup / shipping', shipping_address: 'Address', order_summary: 'Items',
-      total_items: 'Total items', subtotal: 'Subtotal', coupon_code: 'Coupon', shipping_cost: 'Shipping', order_total: 'Order total',
+      total_items: 'Total items', subtotal: 'Subtotal', tax: 'Tax', coupon_code: 'Coupon', shipping_cost: 'Shipping', order_total: 'Order total', invoice_copy: 'SWIPESIMPLE INVOICE (copy into a new invoice)',
       notes: 'Notes', submitted_at: 'Placed',
     };
     const text = Object.keys(label).filter(k => b[k] != null && b[k] !== '')
-      .map(k => k === 'order_summary' ? `${label[k]}:\n${b[k]}` : `${label[k]}: ${b[k]}`).join('\n');
+      .map(k => k === 'order_summary' ? `${label[k]}:\n${b[k]}`
+        : k === 'invoice_copy' ? `\n──────────\n${label[k]}\n${b[k]}\n──────────` : `${label[k]}: ${b[k]}`).join('\n');
     const status = await faSendEmail(to, subject, text);
     if (status !== 'sent') return res.status(502).json({ message: status });
     res.json({ ok: true });
@@ -655,6 +656,12 @@ async function init() {
     );
     if (r.rowCount > 0) console.log(`Migrated ${r.rowCount} client(s) to wholesale tier.`);
   } catch (err) { console.error('client pricelist migration:', err.message); }
+
+  // ── Orders — sales tax charged at checkout ───────────────────────────────
+  try {
+    await pool.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS tax_amount NUMERIC(10,2);`);
+    console.log('orders.tax_amount column ensured.');
+  } catch (err) { console.error('tax_amount migration:', err.message); }
 
   // ── Clients — per-client pickup location overrides ───────────────────────
   try {

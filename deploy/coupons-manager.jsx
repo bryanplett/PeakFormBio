@@ -60,7 +60,7 @@ function CouponsManager({ sb, onBack }) {
   useCouponEffect(() => { load(); }, []);
 
   const startNew = () => setEditing({
-    code: '', kind: 'percent', amount: 10, scope: 'all', active: true, notes: '', one_time_use: false, min_order: '', max_discount: '',
+    code: '', kind: 'percent', amount: 10, scope: 'all', active: true, notes: '', one_time_use: false, apply_to_reduced: false, min_order: '', max_discount: '',
   });
 
   const startEdit = (c) => setEditing({ ...c });
@@ -83,6 +83,7 @@ function CouponsManager({ sb, onBack }) {
       active: !!editing.active,
       notes: editing.notes?.trim() || null,
       one_time_use: !!editing.one_time_use,
+      apply_to_reduced: !!editing.apply_to_reduced,
       min_order: editing.min_order !== '' && editing.min_order != null ? parseFloat(editing.min_order) || null : null,
       max_discount: editing.max_discount !== '' && editing.max_discount != null ? parseFloat(editing.max_discount) || null : null,
     };
@@ -178,9 +179,10 @@ function CouponsManager({ sb, onBack }) {
                     </td>
                     <td style={{ padding: '14px 18px', fontSize: 12, color: 'rgba(255,255,255,0.6)', lineHeight: 1.8 }}>
                       {c.one_time_use && <div style={{ color: '#ff9f0a' }}>One-time use</div>}
+                      {c.apply_to_reduced && <div style={{ color: '#ff9f0a' }}>Overrides sale lock</div>}
                       {c.min_order != null && c.min_order > 0 && <div>Min: ${c.min_order}</div>}
                       {c.max_discount != null && c.max_discount > 0 && <div>Max: ${c.max_discount} off</div>}
-                      {!c.one_time_use && !(c.min_order > 0) && !(c.max_discount > 0) && <span style={{ color: 'rgba(255,255,255,0.3)' }}>—</span>}
+                      {!c.one_time_use && !c.apply_to_reduced && !(c.min_order > 0) && !(c.max_discount > 0) && <span style={{ color: 'rgba(255,255,255,0.3)' }}>—</span>}
                     </td>
                     <td style={{ padding: '14px 18px' }}>
                       <button onClick={() => toggleActive(c)} className="tag" style={{
@@ -304,6 +306,31 @@ function CouponForm({ editing, setEditing, onSave, onCancel, scopes }) {
           <span style={{ fontSize: 14, color: 'rgba(255,255,255,0.8)' }}>One-time use per client</span>
         </label>
         <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>(code can only be used once per client account)</span>
+      </div>
+
+      {/* Sale-price override. Products carrying a "Was" price in Admin → Pricelist
+          are skipped by coupons; ticking this lets THIS code discount them anyway. */}
+      <div style={{
+        marginBottom: 16, padding: '12px 14px', borderRadius: 10,
+        background: editing.apply_to_reduced ? 'rgba(255,159,10,0.10)' : 'rgba(255,255,255,0.03)',
+        border: `1px solid ${editing.apply_to_reduced ? 'rgba(255,159,10,0.35)' : 'rgba(255,255,255,0.08)'}`,
+      }}>
+        <label style={{ display: 'inline-flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer' }}>
+          <input type="checkbox" checked={!!editing.apply_to_reduced}
+            onChange={e => set('apply_to_reduced', e.target.checked)}
+            style={{ width: 16, height: 16, accentColor: '#ff9f0a', marginTop: 2, flexShrink: 0 }} />
+          <span>
+            <span style={{ fontSize: 14, color: 'rgba(255,255,255,0.85)', fontWeight: 600 }}>
+              Override sale-price lock
+            </span>
+            <span style={{ display: 'block', fontSize: 12, color: 'rgba(255,255,255,0.5)', marginTop: 4, lineHeight: 1.5 }}>
+              Products with a <strong style={{ color: 'rgba(255,255,255,0.7)' }}>Was</strong> price set in Admin → Pricelist
+              (the GLPs reduced to $125, and anything else on sale) normally ignore coupons, so a reduced item
+              isn't discounted twice. Tick this and <strong style={{ color: 'rgba(255,255,255,0.7)' }}>this code only</strong> discounts
+              them on top of the reduction. Wholesale vial kits stay excluded either way.
+            </span>
+          </span>
+        </label>
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20 }}>

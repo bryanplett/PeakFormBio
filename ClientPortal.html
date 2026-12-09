@@ -2215,12 +2215,16 @@ const OrderForm = ({ userData, onOrderPlaced }) => {
   // A product that's already been reduced (a `was` price set in Admin →
   // Pricelist) is the sale — coupons don't come off it on top. Coupons still
   // work normally on anything still at full price.
+  //
+  // The exception is a coupon saved with "Override sale-price lock" in
+  // Admin → Coupons: that one code discounts reduced items as well.
   const isReducedLine = (label) => !!(window.isReducedLabel && window.isReducedLabel(label));
+  const couponOverridesSale = !!(matchedCoupon && matchedCoupon.apply_to_reduced);
   const cartHasReduced = cart.some(it => isReducedLine(it.label));
   const lineMatchesCoupon = (label) => {
     if (!matchedCoupon) return false;
     if (isVialKit(label)) return false;
-    if (isReducedLine(label)) return false;
+    if (isReducedLine(label) && !couponOverridesSale) return false;
     if (matchedCoupon.scope === 'all') return true;
     const scope = matchedCoupon.scope || '';
     const test = new RegExp('\\b' + escapeRegExp(scope) + '\\b', 'i');
@@ -2616,9 +2620,14 @@ const OrderForm = ({ userData, onOrderPlaced }) => {
                   </div>
                 )}
               </div>
-              {couponActive && cartHasReduced && (
+              {couponActive && cartHasReduced && !couponOverridesSale && (
                 <p style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.5)', marginTop: 8, lineHeight: 1.5 }}>
                   Reduced items keep their reduced price — the code applies to everything else in your cart.
+                </p>
+              )}
+              {couponActive && cartHasReduced && couponOverridesSale && (
+                <p style={{ fontSize: 12.5, color: '#7be39a', marginTop: 8, lineHeight: 1.5 }}>
+                  This code also comes off your reduced items.
                 </p>
               )}
               {couponCode.trim() && !couponActive && (
