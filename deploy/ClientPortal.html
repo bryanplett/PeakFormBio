@@ -28,7 +28,6 @@
 <script type="text/babel" src="payment-instructions.jsx"></script>
 <script type="text/babel" src="recent-order.jsx?v=1"></script>
 <script type="text/babel" src="hormone-portal.jsx?v=1"></script>
-<script type="text/babel" src="pen-promo.jsx?v=6"></script>
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -77,6 +76,19 @@
     padding: 3px 10px; border-radius: 980px; font-size: 12px; font-weight: 600;
   }
   @media (hover: none) { body { padding-bottom: 92px; } }
+  .pfb-cartbar { bottom: 0; }
+  body.pfb-has-cartbar { padding-bottom: 96px; }
+  body.pfb-has-cartbar .pp-wrap { padding-bottom: 96px; }
+  @media (max-width: 768px) {
+    .pfb-cartbar { bottom: 62px; padding-bottom: 12px !important; }
+    body.pfb-has-cartbar { padding-bottom: 170px; }
+  }
+  .pfb-toast { bottom: 28px; }
+  body.pfb-has-cartbar .pfb-toast { bottom: 96px; }
+  @media (max-width: 768px) {
+    .pfb-toast { bottom: 82px; }
+    body.pfb-has-cartbar .pfb-toast { bottom: 156px; }
+  }
   @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
   .fade-in { animation: fadeIn 0.2s ease; }
 
@@ -1414,9 +1426,86 @@ const PortalCatalog = ({ productOptions, selectedLabels = [], onSelect, inventor
 };
 
 // ─── Order Form ───────────────────────────────────────────────────────────────
-const OrderForm = ({ userData, onOrderPlaced }) => {
-  // cart: [{ label, qty }]
-  const [cart, setCart] = React.useState([]);
+// ── Persistent cart ────────────────────────────────────────────────
+// The cart is saved per client in localStorage so it survives switching
+// portal tabs, opening product pages and reloading. Saved carts expire
+// after 7 days; items whose label (name + price) is no longer in the
+// store are dropped on restore.
+const PFB_CART_TTL = 7 * 24 * 60 * 60 * 1000;
+const loadSavedCart = (key) => {
+  if (!key) return null;
+  try {
+    const s = JSON.parse(localStorage.getItem(key) || 'null');
+    if (!s || !Array.isArray(s.items) || Date.now() - (s.ts || 0) > PFB_CART_TTL) return null;
+    const items = s.items.filter(i => i && typeof i.label === 'string' && Number(i.qty) > 0)
+                         .map(i => ({ label: i.label, qty: Math.floor(Number(i.qty)) }));
+    return { items, total: Number(s.total) || 0 };
+  } catch { return null; }
+};
+const saveCart = (key, items, total) => {
+  if (!key) return;
+  try {
+    if (items.length) localStorage.setItem(key, JSON.stringify({ ts: Date.now(), items, total }));
+    else localStorage.removeItem(key);
+  } catch {}
+  window.dispatchEvent(new CustomEvent('pfb-cart-change', { detail: { key, count: items.reduce((n, i) => n + i.qty, 0), total } }));
+};
+// Scroll to the cart panel, waiting for it to mount (after a tab switch)
+// and closing an open product page first.
+const scrollToCart = () => {
+  if (history.state && history.state.pfbProduct) history.back();
+  let tries = 0;
+  const go = () => {
+    const el = document.getElementById('cart');
+    if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 16, behavior: 'smooth' });
+    else if (tries++ < 40) setTimeout(go, 50);
+  };
+  setTimeout(go, 60);
+};
+
+// Fixed "Review order" bar. Sits above product pages (z 300) and, on
+// phones, just above the mobile tab bar so neither hides the other.
+const CartBar = ({ count, total, onClick, label = 'Review order' }) => {
+  React.useEffect(() => {
+    document.body.classList.add('pfb-has-cartbar');
+    return () => document.body.classList.remove('pfb-has-cartbar');
+  }, []);
+  return (
+    <div className="pfb-cartbar" style={{
+      position: 'fixed', left: 0, right: 0, zIndex: 400,
+      background: 'rgba(12,12,13,0.94)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)',
+      borderTop: '1px solid rgba(255,255,255,0.10)',
+      padding: '12px 16px calc(12px + env(safe-area-inset-bottom))',
+    }}>
+      <button onClick={onClick} aria-label={`${label}: ${count} ${count === 1 ? 'item' : 'items'} in cart`} style={{
+        width: '100%', maxWidth: 520, margin: '0 auto',
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+        background: '#0066cc', color: '#fff', border: 'none',
+        borderRadius: 14, padding: '15px 20px', minHeight: 52,
+        fontSize: 16, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit',
+        boxShadow: '0 6px 20px rgba(0,102,204,0.35)',
+      }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2"/>
+            <circle cx="10" cy="20.5" r="1.2"/><circle cx="17" cy="20.5" r="1.2"/>
+          </svg>
+          <span style={{
+            background: 'rgba(255,255,255,0.22)', borderRadius: 980,
+            minWidth: 24, height: 24, fontSize: 13, fontWeight: 700,
+            display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '0 7px',
+          }}>{count}</span>
+          {label}
+        </span>
+        {total > 0 && <span style={{ fontWeight: 600 }}>${total.toFixed(2)}</span>}
+      </button>
+    </div>
+  );
+};
+
+const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
+  // cart: [{ label, qty }] — restored from / saved to localStorage (cartKey).
+  const [cart, setCart] = React.useState(() => (loadSavedCart(cartKey) || {}).items || []);
   const [toast, setToast] = React.useState('');
   const toastTimer = React.useRef(null);
   const showToast = (msg) => {
@@ -1648,10 +1737,7 @@ const OrderForm = ({ userData, onOrderPlaced }) => {
     setAccessoryPromptFor(null);
   };
 
-  const goToCart = () => {
-    const el = document.getElementById('cart');
-    if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 16, behavior: 'smooth' });
-  };
+  const goToCart = scrollToCart;
 
   // Deep link from the marketing site: ClientPortal.html?add=<product name>.
   // Adds the first matching catalog item once the pricelist has resolved,
@@ -2335,6 +2421,25 @@ const OrderForm = ({ userData, onOrderPlaced }) => {
   const cartTotal = subtotalEffective + taxAmount + shippingCost;
   const hasPrices = cart.length > 0 && cart.every(item => /\$[\d,.]+/.test(item.label));
 
+  // Persist the cart so it survives tab switches and reloads.
+  React.useEffect(() => { saveCart(cartKey, cart, cartTotal); }, [cartKey, cart, cartTotal]);
+  // A restored cart may hold items whose price or availability changed
+  // since it was saved — drop those once the store has loaded.
+  const prunedRef = React.useRef(false);
+  React.useEffect(() => {
+    if (prunedRef.current || !plReady || !productOptions.length) return;
+    prunedRef.current = true;
+    const valid = new Set([...productOptions, ...wholesaleOptions]);
+    setCart(prev => {
+      const keep = prev.filter(i => valid.has(i.label));
+      if (keep.length !== prev.length) {
+        const n = prev.length - keep.length;
+        setTimeout(() => showToast(`${n} saved ${n === 1 ? 'item was' : 'items were'} updated in the store — please re-add`), 0);
+      }
+      return keep.length === prev.length ? prev : keep;
+    });
+  }, [plReady, productOptions, wholesaleOptions]);
+
   // Human-readable summary of the matched coupon (for the totals row).
   const couponLabel = matchedCoupon
     ? `${matchedCoupon.kind === 'percent' ? matchedCoupon.amount + '%' : '$' + matchedCoupon.amount} off${matchedCoupon.scope !== 'all' ? ' ' + matchedCoupon.scope : ''}${matchedCoupon.max_discount > 0 ? ' (max $' + matchedCoupon.max_discount + ')' : ''}`
@@ -2430,9 +2535,9 @@ const OrderForm = ({ userData, onOrderPlaced }) => {
 
       {/* Add-to-cart confirmation toast */}
       {toast && (
-        <div style={{
+        <div className="pfb-toast" style={{
           position: 'fixed', left: '50%', transform: 'translateX(-50%)',
-          bottom: cart.length > 0 ? 96 : 28, zIndex: 320,
+          zIndex: 420,
           background: 'rgba(28,28,30,0.97)', border: '1px solid rgba(52,199,89,0.45)',
           borderRadius: 980, padding: '11px 20px',
           display: 'flex', alignItems: 'center', gap: 9,
@@ -2447,33 +2552,9 @@ const OrderForm = ({ userData, onOrderPlaced }) => {
         </div>
       )}
 
-      {/* Persistent cart bar — the only reliable way back to the cart on mobile */}
+      {/* Persistent cart bar — follows the client across the catalog and product pages */}
       {cart.length > 0 && (
-        <div style={{
-          position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 300,
-          background: 'rgba(12,12,13,0.94)', backdropFilter: 'blur(14px)',
-          borderTop: '1px solid rgba(255,255,255,0.10)',
-          padding: '12px 16px calc(12px + env(safe-area-inset-bottom))',
-        }}>
-          <button onClick={goToCart} style={{
-            width: '100%', maxWidth: 520, margin: '0 auto',
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-            background: '#0066cc', color: '#fff', border: 'none',
-            borderRadius: 14, padding: '15px 20px', minHeight: 52,
-            fontSize: 16, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit',
-            boxShadow: '0 6px 20px rgba(0,102,204,0.35)',
-          }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-              <span style={{
-                background: 'rgba(255,255,255,0.22)', borderRadius: 980,
-                minWidth: 24, height: 24, fontSize: 13, fontWeight: 700,
-                display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '0 7px',
-              }}>{cart.reduce((s, c) => s + c.qty, 0)}</span>
-              Review order
-            </span>
-            <span style={{ fontWeight: 600 }}>${cartTotal.toFixed(2)}</span>
-          </button>
-        </div>
+        <CartBar count={cart.reduce((n, c) => n + c.qty, 0)} total={cartTotal} onClick={goToCart} />
       )}
 
       {/* Retail / Wholesale switch */}
@@ -4026,6 +4107,17 @@ const BloodWork = ({ userId, files, onUpload }) => {
 const Portal = ({ userId, onLogout }) => {
   const [activeTab, setActiveTab] = React.useState('order');
   const [carnitineOpen, setCarnitineOpen] = React.useState(false);
+  // Saved cart summary, so a "View cart" bar can follow the client to other tabs.
+  const cartKey = userId ? 'pfb_cart_' + userId : null;
+  const [cartSummary, setCartSummary] = React.useState(() => {
+    const s = loadSavedCart(cartKey);
+    return s ? { count: s.items.reduce((n, i) => n + i.qty, 0), total: s.total } : { count: 0, total: 0 };
+  });
+  React.useEffect(() => {
+    const on = (e) => { if (e.detail && e.detail.key === cartKey) setCartSummary({ count: e.detail.count, total: e.detail.total }); };
+    window.addEventListener('pfb-cart-change', on);
+    return () => window.removeEventListener('pfb-cart-change', on);
+  }, [cartKey]);
   const [userData, setUserData] = React.useState(null);
   const [rawOrders, setRawOrders] = React.useState([]);
   const [payMethods, setPayMethods] = React.useState([]);
@@ -4514,7 +4606,11 @@ const Portal = ({ userId, onLogout }) => {
           <window.RecentOrderPay sb={sb} rawOrders={rawOrders} methods={payMethods} hideJustPlaced={activeTab === 'order'} />
         )}
         {activeTab === 'hormone'   && (window.HormoneProgram ? <window.HormoneProgram sb={sb} userData={userData} onGoTab={switchTab} /> : <EmptyState title="Hormone Program" message="Loading…" />)}
-        {activeTab === 'order' && portalType !== 'hormone' && <OrderForm userData={userData} onOrderPlaced={addOrder} />}
+        {activeTab === 'order' && portalType !== 'hormone' && <OrderForm userData={userData} onOrderPlaced={addOrder} cartKey={cartKey} />}
+        {activeTab !== 'order' && portalType !== 'hormone' && cartSummary.count > 0 && (
+          <CartBar count={cartSummary.count} total={cartSummary.total} label="View cart"
+            onClick={() => { switchTab('order'); scrollToCart(); }} />
+        )}
         {activeTab === 'history'   && <PurchaseHistory orders={userData.orders} />}
         {activeTab === 'nutrition' && (userData.nutrition
           ? <NutritionPlan plan={userData.nutrition} userId={userId} />
