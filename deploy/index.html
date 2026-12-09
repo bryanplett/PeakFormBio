@@ -118,6 +118,13 @@
   .nav-links-desktop a { white-space: nowrap; font-size: 13px; font-weight: 500; color: rgba(235,240,255,0.75); padding: 9px 14px; border-radius: 999px; transition: background .2s, color .2s; }
   .nav-links-desktop a:hover { background: rgba(255,255,255,0.08); color: #fff; }
   .menu-btn { display: none; }
+  .nav-brand { display: flex; align-items: center; gap: 12px; }
+  .nav-mark-img { height: 42px; width: auto; filter: drop-shadow(0 0 10px rgba(41,151,255,0.55)) brightness(1.15); transition: transform .4s var(--ease), height .3s; }
+  .nav-brand:hover .nav-mark-img { transform: rotate(-8deg) scale(1.06); }
+  .nav-word-img { height: 22px; width: auto; transition: height .3s; }
+  .nav-root.scrolled .nav-mark-img { height: 32px; }
+  @media (max-width: 760px) { .nav-mark-img, .nav-root.scrolled .nav-mark-img { height: 30px; } .nav-word-img { height: 15px; } .nav-brand { gap: 8px; } .nav-cta-book { padding: 10px 14px !important; font-size: 11px !important; } }
+  @media (max-width: 359px) { .nav-word-img { display: none; } }
   @media (max-width: 1100px) { .nav-links-desktop { display: none !important; } .menu-btn { display: inline-flex !important; } }
 
   /* ───── Hero ───── */
@@ -346,8 +353,9 @@ const Nav = ({ onSchedule }) => {
   return (
     <>
       <nav className={'nav-root' + (scrolled ? ' scrolled' : '')}>
-        <a href="#top" aria-label="PeakForm Bio home" style={{ display: 'flex', alignItems: 'center' }}>
-          <img src={LOGO_WORD_LIGHT} alt="PeakForm Bio" style={{ height: 22, width: 'auto' }} />
+        <a href="#top" aria-label="PeakForm Bio home" className="nav-brand">
+          <img src="assets/logo-mark.png" alt="" aria-hidden="true" className="nav-mark-img" />
+          <img src={LOGO_WORD_LIGHT} alt="PeakForm Bio" className="nav-word-img" />
         </a>
 
         <div className="nav-links-desktop">
