@@ -279,7 +279,7 @@
       <div style={{ color: '#f5f5f7' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8, flexWrap: 'wrap' }}>
           {onBack && <button className="btn-ghost" onClick={onBack}>← Back</button>}
-          <h2 style={{ fontSize: 24, fontWeight: 600, margin: 0 }}>Product Media</h2>
+          {onBack && <h2 style={{ fontSize: 24, fontWeight: 600, margin: 0 }}>Product Media</h2>}
           {msg && <span role="status" style={{ marginLeft: 'auto', fontSize: 13, color: msg.startsWith('✓') ? '#30d158' : '#ff9f0a' }}>{msg}</span>}
         </div>
         <p style={{ fontSize: 14, color: 'rgba(255,255,255,0.55)', margin: '0 0 18px', lineHeight: 1.5, maxWidth: 760 }}>

@@ -10,12 +10,13 @@
     { key: 'macros',      name: 'Macros',          icon: 'dollar' },
     { key: 'builder',     name: 'Workout Builder', icon: 'dumbbell' },
     { key: 'recipes',     name: 'Recipes',         icon: 'recipe' },
+    { key: 'media',       name: 'Product Media',   icon: 'grid' },
   ];
 
   const TOOL_TITLES = {
     inventory: 'Inventory', coupons: 'Coupons', payments: 'Payments',
     mealplanner: 'Meal Planner', macros: 'Macros Calculator',
-    builder: 'Workout Builder', recipes: 'Recipes',
+    builder: 'Workout Builder', recipes: 'Recipes', media: 'Product Media',
   };
 
   function ToolHost({ tool, sb, clients, onClose }) {
@@ -27,6 +28,7 @@
     else if (tool === 'macros' && window.MacrosCalculator) body = <window.MacrosCalculator sb={sb} clients={clients} onBack={onClose} />;
     else if (tool === 'builder' && window.WorkoutBuilder) body = <window.WorkoutBuilder sb={sb} clients={clients} onBack={onClose} />;
     else if (tool === 'recipes' && window.RecipesDB) body = <window.RecipesDB sb={sb} onBack={onClose} />;
+    else if (tool === 'media' && window.ProductMediaManager) body = <window.ProductMediaManager />;
     else body = <div style={{ padding: 28, color: 'var(--ink-45)' }}>This tool failed to load.</div>;
 
     return (

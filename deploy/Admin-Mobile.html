@@ -643,6 +643,12 @@ select.field-input option { background: #1a1a1c; color: var(--ink); }
 <script src="fulfillment-rules.js?v=1"></script>
 <script type="text/babel" src="fulfillment-assign.jsx?v=7"></script>
 <script type="text/babel" src="fulfillment-tally.jsx?v=2"></script>
+<script src="peptide-specs.js?v=5"></script>
+<script type="text/babel" src="spec-card.jsx?v=3"></script>
+<script src="product-photos.js?v=3"></script>
+<script>window.PFB_MEDIA_NO_AUTOLOAD = true;</script>
+<script src="product-media.js?v=1"></script>
+<script type="text/babel" src="product-media-manager.jsx?v=2"></script>
 
 <!-- Mobile app (load order: ui → orders → screens → shell) -->
 <script type="text/babel">
@@ -1781,13 +1787,14 @@ window.MOrders = { OrdersScreen, OrderCard, OrderSheet, UnsavedOrders };
     { key: 'macros',      name: 'Macros',          icon: 'dollar' },
     { key: 'builder',     name: 'Workout Builder', icon: 'dumbbell' },
     { key: 'recipes',     name: 'Recipes',         icon: 'recipe' },
+    { key: 'media',       name: 'Product Media',   icon: 'grid' },
   ];
 
   const TOOL_TITLES = {
     inventory: 'Inventory', coupons: 'Coupons', payments: 'Payments',
     pricelist: 'Pricelist',
     mealplanner: 'Meal Planner', macros: 'Macros Calculator',
-    builder: 'Workout Builder', recipes: 'Recipes',
+    builder: 'Workout Builder', recipes: 'Recipes', media: 'Product Media',
   };
 
   function ToolHost({ tool, sb, clients, onClose }) {
@@ -1802,6 +1809,7 @@ window.MOrders = { OrdersScreen, OrderCard, OrderSheet, UnsavedOrders };
     else if (tool === 'macros' && window.MacrosCalculator) body = <window.MacrosCalculator sb={sb} clients={clients} onBack={onClose} />;
     else if (tool === 'builder' && window.WorkoutBuilder) body = <window.WorkoutBuilder sb={sb} clients={clients} onBack={onClose} />;
     else if (tool === 'recipes' && window.RecipesDB) body = <window.RecipesDB sb={sb} onBack={onClose} />;
+    else if (tool === 'media' && window.ProductMediaManager) body = <window.ProductMediaManager />;
     else body = <div style={{ padding: 28, color: 'var(--ink-45)' }}>This tool failed to load.</div>;
 
     return (
