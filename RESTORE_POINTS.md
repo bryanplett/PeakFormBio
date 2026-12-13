@@ -1,0 +1,18 @@
+# Restore points
+
+Saved versions of the live site (`main`) you can roll back to.
+Newest first. To roll back, ask Claude: "revert live to restore point <commit>".
+(Claude reverts with new commits on top, so nothing in history is lost.)
+
+| Date pushed live | Commit | What it is |
+|---|---|---|
+| 2026-12-13 | `c3791b6` | Landing redesign: motion hero, gym photos, animated logo, head-turn hero video. |
+| before 2026-12-13 | `e9a349e` | **Pre-redesign live site.** Original landing page + persistent cart button in the Client Portal. Revert to this to undo the redesign. |
+
+## Rolling back by hand
+
+```bash
+git checkout main && git pull
+git revert --no-edit e9a349e..HEAD   # undo everything after the pre-redesign site
+git push origin main
+```
