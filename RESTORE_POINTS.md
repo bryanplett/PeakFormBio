@@ -6,6 +6,8 @@ Newest first. To roll back, ask Claude: "revert live to restore point <commit>".
 
 | Date pushed live | Commit | What it is |
 |---|---|---|
+| 2026-12-13 (later) | `e0eb46d` | Product Media uploads (product cards, info cards, COAs) in desktop + mobile admin; restored readable mobile tile labels and expired-login redirect. |
+| 2026-12-13 | `d489fa7` | Redesign as first pushed live, before Product Media. Revert to this to undo the Product Media changes. |
 | 2026-12-13 | `c3791b6` | Landing redesign: motion hero, gym photos, animated logo, head-turn hero video. |
 | before 2026-12-13 | `e9a349e` | **Pre-redesign live site.** Original landing page + persistent cart button in the Client Portal. Revert to this to undo the redesign. |
 
