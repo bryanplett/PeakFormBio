@@ -16,8 +16,9 @@
 <script src="payment-config.js"></script>
 <script src="peptide-data.js"></script>
 <script src="peptide-specs.js?v=5"></script>
+<script src="product-media.js?v=1"></script>
 <script type="text/babel" src="spec-card.jsx?v=3"></script>
-<script type="text/babel" src="product-page.jsx?v=5"></script>
+<script type="text/babel" src="product-page.jsx?v=6"></script>
 <script src="accessory-kits.js?v=2"></script>
 <script type="text/babel" src="weighin.jsx"></script>
 <script type="text/babel" src="onboarding-quiz.jsx"></script>
@@ -826,6 +827,9 @@ window.getProductNotice = getProductNotice;
 
 const getProductPhoto = (label) => {
   if (!label) return null;
+  // A product card uploaded in Admin → Catalog → Product Media wins.
+  const up = window.getProductMedia && window.getProductMedia(label).photo;
+  if (up) return up;
   const lower = label.toLowerCase();
   // longest match wins so 'cjc-1295 + ipamorelin' beats 'cjc'
   let best = null;
@@ -1504,6 +1508,7 @@ const CartBar = ({ count, total, onClick, label = 'Review order' }) => {
 };
 
 const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
+  if (window.useProductMedia) window.useProductMedia();   // re-render once uploaded product cards load
   // cart: [{ label, qty }] — restored from / saved to localStorage (cartKey).
   const [cart, setCart] = React.useState(() => (loadSavedCart(cartKey) || {}).items || []);
   const [toast, setToast] = React.useState('');
@@ -4105,6 +4110,7 @@ const BloodWork = ({ userId, files, onUpload }) => {
 
 // ─── Portal Shell ─────────────────────────────────────────────────────────────
 const Portal = ({ userId, onLogout }) => {
+  if (window.useProductMedia) window.useProductMedia();
   const [activeTab, setActiveTab] = React.useState('order');
   const [carnitineOpen, setCarnitineOpen] = React.useState(false);
   // Saved cart summary, so a "View cart" bar can follow the client to other tabs.

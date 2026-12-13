@@ -14,8 +14,9 @@
 <script src="categories.js"></script>
 <script src="peptide-specs.js?v=5"></script>
 <script type="text/babel" src="spec-card.jsx?v=3"></script>
-<script src="product-photos.js?v=2"></script>
-<script type="text/babel" src="product-page.jsx?v=4"></script>
+<script src="product-media.js?v=1"></script>
+<script src="product-photos.js?v=3"></script>
+<script type="text/babel" src="product-page.jsx?v=6"></script>
 <script src="payment-config.js"></script>
 <script type="text/babel" src="age-verification.jsx"></script>
 <style>
@@ -407,6 +408,7 @@ const Confirmation = ({ result, onClose }) => {
 
 // ─── Main App ─────────────────────────────────────────────────────────────────
 const TelegramStore = () => {
+  if (window.useProductMedia) window.useProductMedia();   // re-render once uploaded product cards load
   const [verified, setVerified] = React.useState(window.ageVerification?.isVerified() || false);
   const [grouped, setGrouped] = React.useState([]);
   const [loading, setLoading] = React.useState(true);

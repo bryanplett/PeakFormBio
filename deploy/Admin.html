@@ -41,6 +41,10 @@
 <script src="peptide-specs.js?v=5"></script>
 <script type="text/babel" src="spec-card.jsx?v=3"></script>
 <script type="text/babel" src="peptide-specs-manager.jsx?v=5"></script>
+<script src="product-photos.js?v=3"></script>
+<script>window.PFB_MEDIA_NO_AUTOLOAD = true;</script>
+<script src="product-media.js?v=1"></script>
+<script type="text/babel" src="product-media-manager.jsx?v=1"></script>
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -2102,12 +2106,14 @@ const App = () => {
   const [showReferrals, setShowReferrals] = React.useState(false);
   const [showReconGuide, setShowReconGuide] = React.useState(false);
   const [showSpecCards, setShowSpecCards] = React.useState(false);
+  const [showMedia, setShowMedia] = React.useState(false);
   const [newInquiries, setNewInquiries] = React.useState(0);
   const [newOrders, setNewOrders] = React.useState(0);
   const [newTelegramOrders, setNewTelegramOrders] = React.useState(0);
 
   const clearViews = () => {
     setShowSpecCards(false);
+    setShowMedia(false);
     setShowPickup(false);
     setShowBuilder(false);
     setShowCalculator(false);
@@ -2199,6 +2205,7 @@ const App = () => {
           <NavGroup label="Catalog" options={[
             { label: 'Pricelist', onClick: () => { clearViews(); setShowPricelist(true); } },
             { label: 'Product Pages', onClick: () => { clearViews(); setShowSpecCards(true); } },
+            { label: 'Product Media', onClick: () => { clearViews(); setShowMedia(true); } },
             { label: 'Coupons', onClick: () => { clearViews(); setShowCoupons(true); } },
           ]} />
           <NavGroup label="Client Tools" options={[
@@ -2227,6 +2234,8 @@ const App = () => {
           ? <MacrosCalculator sb={sb} clients={clients} onBack={() => setShowCalculator(false)} />
           : showPayments && window.PaymentSettings
           ? <window.PaymentSettings sb={sb} onBack={() => setShowPayments(false)} />
+          : showMedia && window.ProductMediaManager
+          ? <window.ProductMediaManager onBack={() => setShowMedia(false)} />
           : showSpecCards && window.PeptideSpecsManager
           ? <window.PeptideSpecsManager onBack={() => setShowSpecCards(false)} />
           : showPricelist && window.PricelistManager

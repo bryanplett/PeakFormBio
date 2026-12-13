@@ -90,6 +90,9 @@ window.PFB_PRODUCT_PHOTOS = [
 
   window.getProductPhoto = function (label) {
     if (!label) return null;
+    // A product card uploaded in Admin → Catalog → Product Media wins.
+    var up = window.getProductMedia && window.getProductMedia(label).photo;
+    if (up) return up;
     var lower = String(label).toLowerCase(), best = null;
     window.PFB_PRODUCT_PHOTOS.forEach(function (p) {
       if (lower.indexOf(p.match) >= 0 && (!best || p.match.length > best.match.length)) best = p;

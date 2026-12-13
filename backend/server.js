@@ -9,6 +9,7 @@ import dataRouter from './routes/data.js';
 import storageRouter from './routes/storage.js';
 import rpcRouter from './routes/rpc.js';
 import notificationsRouter from './routes/notifications.js';
+import productMediaRouter, { ensureProductMediaTable } from './routes/product-media.js';
 import bcrypt from 'bcryptjs';
 import { BASE_SCHEMA } from './schema.js';
 
@@ -25,6 +26,7 @@ app.use('/api/data',    dataRouter);
 app.use('/api/storage', storageRouter);
 app.use('/api/rpc',     rpcRouter);
 app.use('/api/notifications', notificationsRouter);
+app.use('/api', productMediaRouter);   // product cards, info cards, COAs
 app.get('/api/health',  (_req, res) => res.json({ ok: true }));
 
 // ── Public catalog feed (NO AUTH) ────────────────────────────────────────────
@@ -618,6 +620,14 @@ async function init() {
     console.log('app_settings table ensured.');
   } catch (err) {
     console.error('app_settings setup error:', err.message);
+  }
+
+  // ── Product media (Admin → Catalog → Product Media) ──────────────────────
+  try {
+    await ensureProductMediaTable();
+    console.log('product_media table ensured.');
+  } catch (err) {
+    console.error('product_media setup error:', err.message);
   }
 
   // ── Telegram orders table ────────────────────────────────────────────────

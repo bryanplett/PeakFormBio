@@ -42,7 +42,7 @@
   .pp-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:44px;align-items:start}
   @media (max-width:860px){.pp-hero{grid-template-columns:1fr;gap:26px}.pp-main{padding-top:18px}}
   .pp-stage{position:relative;border-radius:24px;background:linear-gradient(180deg,#1a1a1c,#0f0f10);border:1px solid rgba(255,255,255,.07);aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;overflow:hidden}
-  .pp-thumbs{display:flex;gap:10px;margin-top:12px}
+  .pp-thumbs{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
   .pp-thumb{width:76px;height:76px;border-radius:14px;background:#161617;border:1px solid rgba(255,255,255,.1);cursor:pointer;padding:0;overflow:hidden;display:flex;align-items:center;justify-content:center;font-family:inherit}
   .pp-chip{border-radius:10px;padding:9px 14px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;transition:all .15s;display:flex;flex-direction:column;align-items:flex-start;gap:2px;position:relative}
   .pp-sec{background:#161617;border:1px solid rgba(255,255,255,.07);border-radius:20px;padding:26px 28px;margin-top:22px}
@@ -72,9 +72,17 @@
     </svg>
   );
 
+  const displayNameFor = (name, spec) => {
+    const nk = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9+]/g, '');
+    return spec && spec.name && nk(spec.name) !== nk(name) ? spec.name : name;
+  };
+
   const ProductPage = (props) => {
     const { name, categoryTitle, tint = BLUE, photo, blurb, notice, options = [], initialKey, onAdd, onClose, related = [], onOpenRelated } = props;
     if (window.usePeptideSpecs) window.usePeptideSpecs();
+    if (window.useProductMedia) window.useProductMedia();
+    // Uploads from Admin → Catalog → Product Media (extra images, info cards, COAs)
+    const media = window.getProductMedia ? window.getProductMedia(name) : { photos: [], infos: [], coas: [] };
     const spec = window.findPeptideSpec ? window.findPeptideSpec(name) : null;
     const D = window.PEPTIDE_SPEC_DEFAULTS || {};
     const wrapRef = React.useRef(null);
@@ -105,12 +113,23 @@
       else onClose && onClose();
     };
 
-    // Gallery: product photo, plus the spec card when the database has chemistry data.
+    // Gallery: product photo, extra uploaded photos, then the info card (an uploaded
+    // one set to replace, otherwise the generated spec card) and any added info cards.
     const strength = window.splitProductName && sel ? window.splitProductName(`${name} — ${sel.label || ''}`).strength : '';
     const hasSpecCard = !!(spec && spec.cas && window.SpecCard);
-    const views = [photo && 'photo', hasSpecCard && 'spec'].filter(Boolean);
-    const [view, setView] = React.useState(views[0] || null);
+    const gallery = [
+      photo && { id: 'photo', src: photo, alt: displayNameFor(name, spec) },
+      ...(media.photos || []).map(m => ({ id: m.id, src: m.url, alt: m.label || displayNameFor(name, spec) })),
+      media.info ? { id: 'info', src: media.info, alt: 'Info card', card: true }
+        : hasSpecCard && { id: 'spec', spec: true },
+      ...(media.infos || []).map(m => ({ id: m.id, src: m.url, alt: m.label || 'Info card', card: true })),
+    ].filter(Boolean);
+    const views = gallery.map(g => g.id);
+    const [viewId, setView] = React.useState(views[0] || null);
     React.useEffect(() => { setView(views[0] || null); }, [name]);
+    const cur = gallery.find(g => g.id === viewId) || gallery[0] || null;
+    const view = cur ? cur.id : null;
+    const coas = media.coas || [];
 
     const add = () => {
       if (!sel || sel.outOfStock) return;
@@ -153,13 +172,13 @@
             <div>
               <div className="pp-stage">
                 <div style={{ position: 'absolute', inset: '15%', background: `radial-gradient(circle, ${tint}40 0%, transparent 70%)`, filter: 'blur(30px)', pointerEvents: 'none' }} />
-                {view === 'photo' && <img src={photo} alt={displayName} style={{ width: '100%', height: '100%', objectFit: 'cover', position: 'relative' }} />}
-                {view === 'spec' && (
+                {cur && cur.src && <img src={cur.src} alt={cur.alt || displayName} style={{ width: '100%', height: '100%', objectFit: cur.card ? 'contain' : 'cover', position: 'relative', padding: cur.card ? '4%' : 0, boxSizing: 'border-box' }} />}
+                {cur && cur.spec && (
                   <div style={{ height: '92%', aspectRatio: '746 / 1075', position: 'relative' }}>
                     <window.SpecCard spec={spec} strength={strength} />
                   </div>
                 )}
-                {!view && (
+                {!cur && (
                   <div style={{ position: 'relative', textAlign: 'center', padding: 30 }}>
                     <div style={{ fontSize: 13, color: tint, fontWeight: 700, letterSpacing: 2, marginBottom: 10 }}>PEAKFORM BIO</div>
                     <div style={{ fontSize: 34, fontWeight: 700, letterSpacing: '-0.02em' }}>{displayName}</div>
@@ -167,17 +186,17 @@
                   </div>
                 )}
               </div>
-              {views.length > 1 && (
+              {gallery.length > 1 && (
                 <div className="pp-thumbs">
-                  {views.map(v => (
-                    <button key={v} type="button" className="pp-thumb" onClick={() => setView(v)} aria-label={v === 'photo' ? 'Product photo' : 'Spec sheet'}
-                      style={{ borderColor: view === v ? tint : 'rgba(255,255,255,0.1)', boxShadow: view === v ? `0 0 0 1px ${tint}` : 'none' }}>
-                      {v === 'photo'
-                        ? <img src={photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                        : <div style={{ height: '88%', aspectRatio: '746 / 1075', pointerEvents: 'none' }}><window.SpecCard spec={spec} strength={strength} zoom={false} /></div>}
+                  {gallery.map(g => (
+                    <button key={g.id} type="button" className="pp-thumb" onClick={() => setView(g.id)} aria-label={g.spec || g.card ? 'Info card' : 'Product photo'}
+                      style={{ borderColor: view === g.id ? tint : 'rgba(255,255,255,0.1)', boxShadow: view === g.id ? `0 0 0 1px ${tint}` : 'none' }}>
+                      {g.spec
+                        ? <div style={{ height: '88%', aspectRatio: '746 / 1075', pointerEvents: 'none' }}><window.SpecCard spec={spec} strength={strength} zoom={false} /></div>
+                        : <img src={g.src} alt="" style={{ width: '100%', height: '100%', objectFit: g.card ? 'contain' : 'cover' }} />}
                     </button>
                   ))}
-                  {hasSpecCard && <div style={{ alignSelf: 'center', fontSize: 12, color: 'rgba(255,255,255,0.4)', marginLeft: 4 }}>{view === 'spec' ? 'Tap the card to enlarge' : 'Spec sheet →'}</div>}
+                  {view === 'spec' && <div style={{ alignSelf: 'center', fontSize: 12, color: 'rgba(255,255,255,0.4)', marginLeft: 4 }}>Tap the card to enlarge</div>}
                 </div>
               )}
             </div>
@@ -262,7 +281,8 @@
                 {[
                   spec && spec.cas ? 'Third-party tested' : null,
                   spec && spec.purity ? `Purity: ${spec.purity}` : null,
-                  spec && spec.coaUrl ? <a href={spec.coaUrl} target="_blank" rel="noopener noreferrer" style={{ color: BLUE }}>View certificate of analysis</a> : null,
+                  coas.length ? <a href="#pp-coa" onClick={(e) => { e.preventDefault(); const el = document.getElementById('pp-coa'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} style={{ color: BLUE }}>{coas.length > 1 ? `View certificates of analysis (${coas.length})` : 'View certificate of analysis'}</a>
+                    : spec && spec.coaUrl ? <a href={spec.coaUrl} target="_blank" rel="noopener noreferrer" style={{ color: BLUE }}>View certificate of analysis</a> : null,
                   'For laboratory research use only — not for human consumption',
                 ].filter(Boolean).map((t, i) => (
                   <div key={i} style={{ display: 'flex', gap: 10, fontSize: 14, color: 'rgba(255,255,255,0.7)', lineHeight: 1.4 }}><Check tint={tint} />{t}</div>
@@ -270,6 +290,32 @@
               </div>
             </div>
           </div>
+
+          {/* Certificates of analysis (uploaded in Admin → Catalog → Product Media) */}
+          {coas.length > 0 && (
+            <section className="pp-sec" id="pp-coa">
+              <h2 className="pp-h2">Certificates of analysis</h2>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12 }}>
+                {coas.map(c => {
+                  const pdf = /pdf/i.test(c.mime || '');
+                  return (
+                    <a key={c.id} href={c.url} target="_blank" rel="noopener noreferrer"
+                      style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 12, borderRadius: 14, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.09)', color: '#f5f5f7', textDecoration: 'none' }}>
+                      <span style={{ flex: 'none', width: 52, height: 52, borderRadius: 10, overflow: 'hidden', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        {pdf
+                          ? <span style={{ fontSize: 13, fontWeight: 800, color: '#c0392b', letterSpacing: 0.5 }}>PDF</span>
+                          : <img src={c.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
+                      </span>
+                      <span style={{ minWidth: 0 }}>
+                        <span style={{ display: 'block', fontSize: 14.5, fontWeight: 600 }}>{c.label || 'Certificate of analysis'}</span>
+                        <span style={{ display: 'block', fontSize: 12.5, color: BLUE, marginTop: 2 }}>Open {pdf ? 'PDF' : 'image'} ↗</span>
+                      </span>
+                    </a>
+                  );
+                })}
+              </div>
+            </section>
+          )}
 
           {/* Specifications */}
           {specRows.length > 0 && (
