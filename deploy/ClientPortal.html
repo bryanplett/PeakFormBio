@@ -4552,10 +4552,8 @@ const Portal = ({ userId, onLogout }) => {
   };
 
   // Lets the payment screen's "View my orders" link open Purchase History.
-  React.useEffect(() => {
-    window.pfbOpenOrders = () => { switchTab('history'); window.scrollTo({ top: 0, behavior: 'auto' }); };
-    return () => { delete window.pfbOpenOrders; };
-  });
+  // Plain assignment, not a hook: this runs after early returns above.
+  window.pfbOpenOrders = () => { switchTab('history'); window.scrollTo({ top: 0, behavior: 'auto' }); };
 
   const addFile = (name) => {
     setUserData(d => ({ ...d, bloodwork: [name, ...d.bloodwork] }));
