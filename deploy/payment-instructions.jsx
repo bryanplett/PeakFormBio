@@ -146,7 +146,7 @@
        reported    bool     — buyer already tapped "I've sent payment"
        onReported  fn       — called when buyer taps "I've sent payment"
        businessName string  */
-  const PaymentInstructions = ({ amountDue, reference, methods, chosenId, reported, onReported, businessName }) => {
+  const PaymentInstructions = ({ amountDue, reference, methods, chosenId, reported, onReported, businessName, redirectIn = 0, onBackToStore, onViewOrders }) => {
     const cfg = global.PFB_PAYMENT || {};
     const [ackName, setAckName] = useState(false);
     const [ackOutsideLink, setAckOutsideLink] = useState(false);
@@ -241,7 +241,26 @@
             <div style={{ display: 'flex', gap: 9, alignItems: 'center', background: 'rgba(52,199,89,0.1)', border: '1px solid rgba(52,199,89,0.28)', borderRadius: 12, padding: '13px 15px' }}>
               <span style={{ fontSize: 16 }}>✓</span>
               <div style={{ fontSize: 13.5, color: '#a6f2bd', lineHeight: 1.5 }}>
-                <strong style={{ color: '#a6f2bd', fontWeight: 600 }}>Thanks — payment flagged.</strong> We’ll verify it and ship your order. You’ll see the status update here.
+                <strong style={{ color: '#a6f2bd', fontWeight: 600 }}>Thanks — payment flagged.</strong> We’ll verify it and ship your order. Your order number is <strong style={{ color: '#f5f5f7' }}>{reference}</strong>; you can find it any time under Purchase History.
+                {redirectIn > 0 && (
+                  <div style={{ marginTop: 6, color: 'rgba(255,255,255,0.6)' }} aria-live="polite">
+                    Taking you back to the store in {redirectIn}s…
+                  </div>
+                )}
+                {(onBackToStore || onViewOrders) && (
+                  <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 8 }}>
+                    {onBackToStore && (
+                      <button type="button" onClick={onBackToStore} style={{ background: 'none', border: 0, padding: 0, color: '#2997ff', fontWeight: 600, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit' }}>
+                        Back to store now
+                      </button>
+                    )}
+                    {onViewOrders && (
+                      <button type="button" onClick={onViewOrders} style={{ background: 'none', border: 0, padding: 0, color: '#2997ff', fontWeight: 600, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit' }}>
+                        View my orders
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           ) : (

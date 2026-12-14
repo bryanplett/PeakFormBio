@@ -26,7 +26,7 @@
 <script type="text/babel" src="peptide-database.jsx"></script>
 <script src="recon-presets.js"></script>
 <script type="text/babel" src="recon-calculator.jsx"></script>
-<script type="text/babel" src="payment-instructions.jsx"></script>
+<script type="text/babel" src="payment-instructions.jsx?v=2"></script>
 <script type="text/babel" src="recent-order.jsx?v=1"></script>
 <script type="text/babel" src="hormone-portal.jsx?v=1"></script>
 <style>
@@ -1467,16 +1467,31 @@ const scrollToCart = () => {
   setTimeout(go, 60);
 };
 
+// Scroll so the top of an element sits just under the top of the screen,
+// once it has mounted.
+const scrollToEl = (id, offset = 16) => {
+  let tries = 0;
+  const go = () => {
+    const el = document.getElementById(id);
+    if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - offset, behavior: 'auto' });
+    else if (tries++ < 40) setTimeout(go, 50);
+  };
+  requestAnimationFrame(() => setTimeout(go, 30));
+};
+
 // Fixed "Review order" bar. Sits above product pages (z 300) and, on
 // phones, just above the mobile tab bar so neither hides the other.
-const CartBar = ({ count, total, onClick, label = 'Review order' }) => {
+const CartBar = ({ count, total, onClick, label = 'Review order', hidden = false }) => {
   React.useEffect(() => {
     document.body.classList.add('pfb-has-cartbar');
     return () => document.body.classList.remove('pfb-has-cartbar');
   }, []);
   return (
-    <div className="pfb-cartbar" style={{
+    <div className="pfb-cartbar" aria-hidden={hidden || undefined} style={{
       position: 'fixed', left: 0, right: 0, zIndex: 400,
+      transform: hidden ? 'translateY(110%)' : 'none', opacity: hidden ? 0 : 1,
+      pointerEvents: hidden ? 'none' : 'auto', visibility: hidden ? 'hidden' : 'visible',
+      transition: 'transform 0.22s ease, opacity 0.22s ease, visibility 0.22s',
       background: 'rgba(12,12,13,0.94)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)',
       borderTop: '1px solid rgba(255,255,255,0.10)',
       padding: '12px 16px calc(12px + env(safe-area-inset-bottom))',
@@ -1594,6 +1609,7 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
       setPlacedOrder(p => p ? { ...p, orderIds: insertedOrders.map(o => o && o.id).filter(Boolean), reported: true, pending: false } : p);
       pendingOrderRef.current = null;
       pendingFinalizeRef.current = null;
+      setFlagged(true);
       return;
     }
     const ids = placedOrder.orderIds || [];
@@ -1602,7 +1618,26 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
       catch (e) { /* payment_status column may not exist yet — non-fatal */ }
     }
     setPlacedOrder(p => p ? { ...p, reported: true } : p);
+    setFlagged(true);
   };
+  // Set when the buyer taps "Payment completed". Starts a short countdown,
+  // then resets the order form back to the store.
+  const [flagged, setFlagged] = React.useState(false);
+  const [redirectIn, setRedirectIn] = React.useState(0);
+  const backToStore = React.useCallback(() => {
+    setFlagged(false); setRedirectIn(0);
+    setSuccess(false); setPlacedOrder(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+  React.useEffect(() => {
+    if (!flagged) return;
+    setRedirectIn(6);
+    const t = setInterval(() => setRedirectIn(n => {
+      if (n <= 1) { clearInterval(t); backToStore(); return 0; }
+      return n - 1;
+    }), 1000);
+    return () => clearInterval(t);
+  }, [flagged, backToStore]);
   // Shipping method — required. Empty string = not yet chosen.
   const [shippingMethod, setShippingMethod] = React.useState('');
   const [deliveryCity, setDeliveryCity] = React.useState('');
@@ -1743,6 +1778,17 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
   };
 
   const goToCart = scrollToCart;
+
+  // Hide the floating "Review order" bar while the checkout card is on screen,
+  // so it never sits on top of the "Place order" button.
+  const [checkoutInView, setCheckoutInView] = React.useState(false);
+  React.useEffect(() => {
+    const el = document.getElementById('cart');
+    if (!el || !('IntersectionObserver' in window)) return;
+    const io = new IntersectionObserver(([e]) => setCheckoutInView(e.isIntersecting), { threshold: 0 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   // Deep link from the marketing site: ClientPortal.html?add=<product name>.
   // Adds the first matching catalog item once the pricelist has resolved,
@@ -2226,6 +2272,9 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
           qty: item.qty,
           notes: snap.notes,
           status: historyStatus,
+          reference: snap.reference,
+          paymentMethod: snap.paymentMethodLabel,
+          shippingMethod: snap.shippingMethodFinal || '',
         });
       });
 
@@ -2257,6 +2306,8 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
     setCart([]); kitOptedOutRef.current.clear(); setNotes(''); setPaymentMethod(''); setShippingMethod(''); setCouponCode(''); setPickupSJDateChoice(''); setPickupMHDateChoice(''); setPickupMVDateChoice('');
     setSubmitting(false);
     setSuccess(true);
+    setFlagged(false);
+    scrollToEl('cart');
   };
 
   // ─── Coupon + shipping pricing ───────────────────────────────────────
@@ -2559,7 +2610,7 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
 
       {/* Persistent cart bar — follows the client across the catalog and product pages */}
       {cart.length > 0 && (
-        <CartBar count={cart.reduce((n, c) => n + c.qty, 0)} total={cartTotal} onClick={goToCart} />
+        <CartBar count={cart.reduce((n, c) => n + c.qty, 0)} total={cartTotal} onClick={goToCart} hidden={checkoutInView} />
       )}
 
       {/* Retail / Wholesale switch */}
@@ -3311,6 +3362,9 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
                 chosenId={placedOrder.methodId}
                 reported={placedOrder.reported}
                 onReported={reportPayment}
+                redirectIn={flagged ? redirectIn : 0}
+                onBackToStore={backToStore}
+                onViewOrders={window.pfbOpenOrders}
                 businessName={(window.PFB_PAYMENT && window.PFB_PAYMENT.businessName) || 'PeakForm Bio'}
               />
             ) : (
@@ -3593,46 +3647,105 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
 };
 
 // ─── Purchase History ─────────────────────────────────────────────────────────
-const PurchaseHistory = ({ orders }) => (
-  <div className="fade-in">
-    <h2 style={{ fontSize: 26, fontWeight: 600, letterSpacing: '-0.025em', marginBottom: 6 }}>Purchase History</h2>
-    <p style={{ fontSize: 15, color: 'rgba(255,255,255,0.45)', marginBottom: 28 }}>{orders.length} orders total.</p>
+// One card per order (rows sharing an order_reference), newest first, with
+// the order number shown so clients can quote it.
+const groupOrders = (orders) => {
+  const groups = [];
+  const byRef = new Map();
+  (orders || []).forEach(o => {
+    const key = o.reference || `row-${o.id}`;
+    let g = byRef.get(key);
+    if (!g) {
+      g = { key, reference: o.reference || '', date: o.date, status: o.status,
+            paymentMethod: o.paymentMethod, shippingMethod: o.shippingMethod, items: [] };
+      byRef.set(key, g); groups.push(g);
+    }
+    g.items.push(o);
+  });
+  return groups;
+};
+const fmtOrderDate = (d) => {
+  if (!d) return '';
+  const t = new Date(d + 'T12:00:00');
+  return isNaN(t) ? d : t.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+};
 
-    <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-      <div style={{ overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead>
-            <tr style={{ background: 'rgba(255,255,255,0.04)', borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
-              {['Date', 'Item', 'Qty', 'Status'].map(h => (
-                <th key={h} style={{
-                  padding: '13px 20px', textAlign: 'left',
-                  fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.45)',
-                  letterSpacing: '0.04em', textTransform: 'uppercase',
-                  whiteSpace: 'nowrap',
-                }}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {orders.map((o, i) => {
-              const sc = statusColors[o.status] || { bg: 'rgba(255,255,255,0.07)', color: 'rgba(255,255,255,0.5)' };
-              return (
-                <tr key={o.id} style={{ borderBottom: i < orders.length - 1 ? '1px solid rgba(255,255,255,0.06)' : 'none' }}>
-                  <td style={{ padding: '16px 20px', fontSize: 14, color: 'rgba(255,255,255,0.45)', whiteSpace: 'nowrap' }}>{o.date}</td>
-                  <td style={{ padding: '16px 20px', fontSize: 15, fontWeight: 500, color: '#f5f5f7' }}>{o.item}</td>
-                  <td style={{ padding: '16px 20px', fontSize: 15, color: '#f5f5f7' }}>{o.qty}</td>
-                  <td style={{ padding: '16px 20px' }}>
-                    <span className="tag" style={{ background: sc.bg, color: sc.color }}>{o.status}</span>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+const PurchaseHistory = ({ orders }) => {
+  const groups = groupOrders(orders);
+  const [q, setQ] = React.useState('');
+  const [copied, setCopied] = React.useState('');
+  const term = q.trim().toLowerCase();
+  const shown = term
+    ? groups.filter(g => g.reference.toLowerCase().includes(term) || g.items.some(i => (i.item || '').toLowerCase().includes(term)))
+    : groups;
+  const copy = (ref) => {
+    try { navigator.clipboard.writeText(ref); } catch (e) {}
+    setCopied(ref); setTimeout(() => setCopied(c => c === ref ? '' : c), 1600);
+  };
+  return (
+    <div className="fade-in">
+      <h2 style={{ fontSize: 26, fontWeight: 600, letterSpacing: '-0.025em', marginBottom: 6 }}>Purchase History</h2>
+      <p style={{ fontSize: 15, color: 'rgba(255,255,255,0.45)', marginBottom: 20 }}>
+        {groups.length} {groups.length === 1 ? 'order' : 'orders'}. Quote the order number if you contact us about an order.
+      </p>
+
+      {groups.length > 3 && (
+        <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search by order number or product"
+          aria-label="Search orders"
+          style={{ width: '100%', maxWidth: 420, boxSizing: 'border-box', marginBottom: 18, padding: '11px 14px', borderRadius: 10,
+            background: '#161617', border: '1px solid rgba(255,255,255,0.1)', color: '#f5f5f7', fontSize: 15, fontFamily: 'inherit' }} />
+      )}
+
+      {groups.length === 0 && (
+        <div className="card" style={{ color: 'rgba(255,255,255,0.5)', fontSize: 15 }}>
+          No orders yet. Orders you place will show up here with their order numbers.
+        </div>
+      )}
+      {groups.length > 0 && shown.length === 0 && (
+        <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: 15 }}>No orders match “{q}”.</p>
+      )}
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 760 }}>
+        {shown.map(g => {
+          const sc = statusColors[g.status] || { bg: 'rgba(255,255,255,0.07)', color: 'rgba(255,255,255,0.5)' };
+          const count = g.items.reduce((n, i) => n + (Number(i.qty) || 0), 0);
+          return (
+            <article key={g.key} className="card" style={{ padding: 20 }}>
+              <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.45)', marginBottom: 4 }}>Order number</div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <span style={{ fontSize: 18, fontWeight: 600, color: '#f5f5f7', fontVariantNumeric: 'tabular-nums', letterSpacing: '0.01em' }}>
+                      {g.reference || 'Not assigned'}
+                    </span>
+                    {g.reference && (
+                      <button type="button" onClick={() => copy(g.reference)} aria-label={`Copy order number ${g.reference}`}
+                        style={{ background: 'none', border: '1px solid rgba(41,151,255,0.5)', color: '#2997ff', borderRadius: 8, padding: '3px 10px', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                        {copied === g.reference ? 'Copied' : 'Copy'}
+                      </button>
+                    )}
+                  </div>
+                  <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.45)', marginTop: 4 }}>
+                    {[fmtOrderDate(g.date), `${count} ${count === 1 ? 'item' : 'items'}`, g.paymentMethod, g.shippingMethod].filter(Boolean).join(' · ')}
+                  </div>
+                </div>
+                <span className="tag" style={{ background: sc.bg, color: sc.color }}>{g.status}</span>
+              </header>
+              <ul style={{ listStyle: 'none', margin: 0, padding: 0, borderTop: '1px solid rgba(255,255,255,0.07)' }}>
+                {g.items.map(i => (
+                  <li key={i.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '10px 0', borderBottom: '1px solid rgba(255,255,255,0.05)', fontSize: 15 }}>
+                    <span style={{ color: '#f5f5f7', minWidth: 0, overflowWrap: 'anywhere' }}>{i.item}</span>
+                    <span style={{ color: 'rgba(255,255,255,0.55)', whiteSpace: 'nowrap' }}>× {i.qty}</span>
+                  </li>
+                ))}
+              </ul>
+            </article>
+          );
+        })}
       </div>
     </div>
-  </div>
-);
+  );
+};
 
 // ─── Nutrition Plan ───────────────────────────────────────────────────────────
 const NutritionPlan = ({ plan, userId }) => {
@@ -4283,6 +4396,9 @@ const Portal = ({ userId, onLogout }) => {
           item: o.product,
           qty: o.quantity,
           status: displayStatus(o),
+          reference: o.order_reference || '',
+          paymentMethod: o.payment_method || '',
+          shippingMethod: o.shipping_method || '',
         }));
 
         const np = (nutritionRes.data || [])[0];
@@ -4427,10 +4543,19 @@ const Portal = ({ userId, onLogout }) => {
       status: order.status || 'Awaiting payment',
       item: order.item,
       qty: order.qty,
+      reference: order.reference || '',
+      paymentMethod: order.paymentMethod || '',
+      shippingMethod: order.shippingMethod || '',
     };
     setUserData(d => ({ ...d, orders: [newOrder, ...d.orders] }));
     setTimeout(() => refreshRawOrders(userData && userData.id), 1500);
   };
+
+  // Lets the payment screen's "View my orders" link open Purchase History.
+  React.useEffect(() => {
+    window.pfbOpenOrders = () => { switchTab('history'); window.scrollTo({ top: 0, behavior: 'auto' }); };
+    return () => { delete window.pfbOpenOrders; };
+  });
 
   const addFile = (name) => {
     setUserData(d => ({ ...d, bloodwork: [name, ...d.bloodwork] }));
