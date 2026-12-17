@@ -82,6 +82,8 @@ app.get('/telegram', (_req, res) => res.sendFile(path.join(__dirname, 'public', 
 app.get('/m',        (_req, res) => res.sendFile(path.join(__dirname, 'public', 'Admin-Mobile.html')));
 app.get('/portal',   (_req, res) => res.sendFile(path.join(__dirname, 'public', 'ClientPortal.html')));
 app.get('/groupbuy', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'groupbuy.html')));
+// COA library (/coa) and one page per certificate (/coa/<code>) — QR codes land here.
+app.get(['/coa', '/coa/:code'], (_req, res) => res.sendFile(path.join(__dirname, 'public', 'coa.html')));
 
 app.get('/payment-config.js',        (_req, res) => res.sendFile(path.join(__dirname, 'public', 'payment-config.js')));
 app.get('/payment-instructions.jsx', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'payment-instructions.jsx')));

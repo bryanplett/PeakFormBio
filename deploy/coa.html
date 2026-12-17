@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Certificates of Analysis · PeakForm Bio</title>
+<meta name="description" content="Certificates of analysis (COAs) for PeakForm Bio products.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<!--
+  COA library — served for /coa and /coa/<code> (backend/server.js).
+    /coa               every COA, grouped by product, searchable
+    /coa/<code>        one certificate; this is where its QR code points
+    /coa?print=1       printable sheet of QR labels (add &product=<key> for one product)
+  Data: /api/public/coa and /api/public/coa/<code> (backend/routes/product-media.js).
+  COAs are uploaded in Admin → Catalog → Product Media.
+-->
+<style>
+  :root {
+    color-scheme: dark;
+    --canvas: #0a0a0a; --card: #161617; --card-2: #1d1d1f;
+    --line: rgba(255,255,255,0.08); --line-2: rgba(255,255,255,0.14);
+    --text: #f5f5f7; --dim: rgba(255,255,255,0.56); --faint: rgba(255,255,255,0.38);
+    --blue: #0066cc; --sky: #2997ff; --green: #30d158;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--canvas); color: var(--text); }
+  body { font: 400 16px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+  a { color: var(--sky); }
+  button { font: inherit; }
+  :focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  .wrap { max-width: 880px; margin: 0 auto; padding: 22px 20px calc(48px + env(safe-area-inset-bottom)); }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--line); margin-bottom: 32px; }
+  .top img { height: 15px; width: auto; display: block; }
+  .top nav { display: flex; gap: 18px; font-size: 14px; }
+  .top nav a { color: var(--dim); text-decoration: none; }
+  .top nav a:hover { color: var(--text); }
+
+  .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--sky); margin: 0 0 8px; }
+  h1 { font-size: clamp(30px, 6vw, 44px); line-height: 1.05; letter-spacing: -0.03em; font-weight: 700; margin: 0 0 10px; text-wrap: balance; }
+  .lede { color: var(--dim); margin: 0 0 26px; max-width: 58ch; }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 20px;
+    border-radius: 980px; font-size: 15px; font-weight: 600; text-decoration: none; cursor: pointer; border: 0; }
+  .btn-blue { background: var(--blue); color: #fff; }
+  .btn-blue:hover { background: #0077ed; }
+  .btn-ghost { background: transparent; color: var(--text); border: 1px solid var(--line-2); }
+  .btn-ghost:hover { border-color: var(--sky); }
+
+  /* Library */
+  .search { width: 100%; padding: 13px 16px; border-radius: 12px; background: var(--card); border: 1px solid var(--line-2);
+    color: var(--text); font-size: 16px; margin-bottom: 26px; }
+  .search:focus { outline: 2px solid var(--sky); outline-offset: 0; border-color: transparent; }
+  .group { margin-bottom: 26px; }
+  .group h2 { font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); margin: 0 0 10px; }
+  .list { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--card); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 15px 18px; text-decoration: none; color: var(--text); }
+  .row + .row { border-top: 1px solid var(--line); }
+  .row:hover { background: var(--card-2); }
+  .row b { font-weight: 600; display: block; overflow-wrap: anywhere; }
+  .row small { color: var(--faint); font-size: 13px; }
+  .row .go { color: var(--sky); font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .code { font: 600 13px/1 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: 0.06em; }
+  .empty { padding: 34px 20px; text-align: center; color: var(--dim); border: 1px dashed var(--line-2); border-radius: 16px; }
+
+  /* One COA */
+  .meta { display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--dim); font-size: 14px; margin: 0 0 22px; }
+  .meta span { display: inline-flex; align-items: center; gap: 6px; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 980px; font-size: 12px; font-weight: 600;
+    color: var(--green); background: rgba(48,209,88,0.12); border: 1px solid rgba(48,209,88,0.35); }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 22px; }
+  .viewer { background: #fff; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); }
+  .viewer img { display: block; width: 100%; height: auto; }
+  .viewer iframe { display: block; width: 100%; height: min(1100px, 80vh); border: 0; }
+  .note { color: var(--faint); font-size: 13px; margin-top: 12px; }
+
+  /* Print sheet */
+  html.sheet, body.sheet { background: #fff; color: #111; }
+  .sheet .wrap { max-width: 980px; }
+  .sheet-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
+  .sheet-bar img { height: 14px; }
+  .sheet-bar p { margin: 4px 0 0; color: #555; font-size: 14px; }
+  .labels { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+  .label { border: 1px dashed #bbb; border-radius: 10px; padding: 14px 12px 12px; text-align: center; break-inside: avoid; page-break-inside: avoid; }
+  .label img { width: 150px; height: 150px; display: block; margin: 0 auto 8px; image-rendering: pixelated; }
+  .label b { display: block; font-size: 14px; line-height: 1.25; overflow-wrap: anywhere; }
+  .label span { display: block; font-size: 12px; color: #444; margin-top: 2px; overflow-wrap: anywhere; }
+  .label .code { color: #111; margin-top: 6px; font-size: 11px; letter-spacing: 0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sheet .btn-ghost { color: #111; border-color: #bbb; }
+  @media print {
+    .no-print { display: none !important; }
+    body.sheet .wrap { padding: 0; max-width: none; }
+    .labels { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .label { border-color: #999; }
+  }
+  @media (max-width: 520px) {
+    .row { padding: 14px 15px; }
+    .actions .btn { flex: 1 1 auto; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap" id="app" aria-live="polite">
+  <p style="color:rgba(255,255,255,0.5)">Loading…</p>
+</div>
+
+<script>
+(function () {
+  var app = document.getElementById('app');
+  var LOGO_WHITE = '/1_5058098532557259934/PNG/VH/PFB_VH%20(7).png';
+  var LOGO_BLACK = '/1_5058098532557259934/PNG/VH/PFB_VH%20(6).png';
+
+  var esc = function (s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  };
+  var fmtDate = function (iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    return isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  };
+  var productName = function (c) { return c.product || titleCase(c.key || ''); };
+  var titleCase = function (s) { return s.replace(/\b[a-z]/g, function (m) { return m.toUpperCase(); }); };
+  var isPdf = function (c) { return /pdf/i.test(c.mime || ''); };
+
+  var topBar = function () {
+    return '<header class="top"><a href="/" aria-label="PeakForm Bio home"><img src="' + LOGO_WHITE + '" alt="PeakForm Bio"></a>' +
+      '<nav><a href="/coa">All COAs</a><a href="/portal">Shop</a></nav></header>';
+  };
+
+  var parts = location.pathname.replace(/\/+$/, '').split('/');
+  var code = parts[1] === 'coa' && parts[2] ? decodeURIComponent(parts[2]) : '';
+  var params = new URLSearchParams(location.search);
+
+  if (code) showOne(code);
+  else if (params.get('print')) showSheet(params.get('product') || '');
+  else showLibrary();
+
+  // ── One certificate (QR codes land here) ────────────────────────────────
+  function showOne(code) {
+    fetch('/api/public/coa/' + encodeURIComponent(code))
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) {
+        var c = d.coa;
+        document.title = productName(c) + ' COA ' + c.code + ' · PeakForm Bio';
+        var viewer = isPdf(c)
+          ? '<div class="viewer"><iframe src="' + esc(c.url) + '#view=FitH" title="Certificate of analysis for ' + esc(productName(c)) + '"></iframe></div>' +
+            '<p class="note">If the certificate doesn’t show above, tap “Open full certificate”.</p>'
+          : '<div class="viewer"><img src="' + esc(c.url) + '" alt="Certificate of analysis for ' + esc(productName(c)) + '"></div>';
+        app.innerHTML = topBar() +
+          '<p class="eyebrow">Certificate of analysis</p>' +
+          '<h1>' + esc(productName(c)) + '</h1>' +
+          '<div class="meta">' +
+            (c.label ? '<span>' + esc(c.label) + '</span>' : '') +
+            '<span>COA <span class="code">' + esc(c.code) + '</span></span>' +
+            (c.uploaded_at ? '<span>Posted ' + esc(fmtDate(c.uploaded_at)) + '</span>' : '') +
+            '<span class="badge">✓ Published by PeakForm Bio</span>' +
+          '</div>' +
+          '<div class="actions">' +
+            '<a class="btn btn-blue" href="' + esc(c.url) + '" target="_blank" rel="noopener">Open full certificate</a>' +
+            '<a class="btn btn-ghost" href="' + esc(c.url) + '" download="PeakFormBio-COA-' + esc(c.code) + '">Download</a>' +
+          '</div>' + viewer;
+      })
+      .catch(function () {
+        document.title = 'COA not found · PeakForm Bio';
+        app.innerHTML = topBar() +
+          '<p class="eyebrow">Certificate of analysis</p><h1>We couldn’t find that COA</h1>' +
+          '<p class="lede">No certificate matches the code <span class="code">' + esc(code.toUpperCase()) + '</span>. ' +
+          'It may have been replaced by a newer one. Browse all certificates below, or contact PeakForm Bio.</p>' +
+          '<a class="btn btn-blue" href="/coa">See all COAs</a>';
+      });
+  }
+
+  // ── Library ─────────────────────────────────────────────────────────────
+  function loadAll() {
+    return fetch('/api/public/coa').then(function (r) { return r.json(); }).then(function (d) { return d.coas || []; });
+  }
+  function groupByProduct(list) {
+    var groups = [], by = {};
+    list.forEach(function (c) {
+      var k = c.key || productName(c);
+      if (!by[k]) { by[k] = { key: k, name: productName(c), items: [] }; groups.push(by[k]); }
+      by[k].items.push(c);
+    });
+    groups.sort(function (a, b) { return a.name.localeCompare(b.name); });
+    return groups;
+  }
+
+  function showLibrary() {
+    loadAll().then(function (all) {
+      app.innerHTML = topBar() +
+        '<p class="eyebrow">Lab testing</p><h1>Certificates of analysis</h1>' +
+        '<p class="lede">Third-party test results for our products. Each certificate has its own page and code, ' +
+        'which is what the QR code on your product opens.</p>' +
+        (all.length > 5 ? '<input class="search" type="search" id="q" placeholder="Search by product, lot or COA code" aria-label="Search certificates">' : '') +
+        '<div id="results"></div>';
+      var results = document.getElementById('results');
+      var draw = function (term) {
+        term = (term || '').trim().toLowerCase();
+        var shown = all.filter(function (c) {
+          return !term || [productName(c), c.label, c.code].join(' ').toLowerCase().indexOf(term) !== -1;
+        });
+        if (!all.length) { results.innerHTML = '<p class="empty">No certificates have been posted yet.</p>'; return; }
+        if (!shown.length) { results.innerHTML = '<p class="empty">No certificates match “' + esc(term) + '”.</p>'; return; }
+        results.innerHTML = groupByProduct(shown).map(function (g) {
+          return '<section class="group"><h2>' + esc(g.name) + '</h2><div class="list">' +
+            g.items.map(function (c) {
+              return '<a class="row" href="/coa/' + encodeURIComponent(c.code) + '"><span><b>' + esc(c.label || productName(c)) + '</b>' +
+                '<small><span class="code">' + esc(c.code) + '</span>' + (c.uploaded_at ? ' · ' + esc(fmtDate(c.uploaded_at)) : '') + '</small></span>' +
+                '<span class="go">View →</span></a>';
+            }).join('') + '</div></section>';
+        }).join('');
+      };
+      draw('');
+      var q = document.getElementById('q');
+      if (q) q.addEventListener('input', function () { draw(q.value); });
+    }).catch(function () {
+      app.innerHTML = topBar() + '<h1>Certificates of analysis</h1><p class="empty">Couldn’t load certificates. Please try again shortly.</p>';
+    });
+  }
+
+  // ── Printable QR labels ─────────────────────────────────────────────────
+  function showSheet(productKey) {
+    document.body.classList.add('sheet');
+    document.documentElement.classList.add('sheet');
+    document.title = 'COA QR labels · PeakForm Bio';
+    loadAll().then(function (all) {
+      var list = productKey ? all.filter(function (c) { return c.key === productKey; }) : all;
+      var groups = groupByProduct(list);
+      var labels = [];
+      groups.forEach(function (g) { g.items.forEach(function (c) { labels.push(c); }); });
+      var host = location.host.replace(/^www\./, '');
+      app.innerHTML =
+        '<div class="sheet-bar"><div><img src="' + LOGO_BLACK + '" alt="PeakForm Bio">' +
+          '<p>' + labels.length + ' COA QR ' + (labels.length === 1 ? 'label' : 'labels') + (productKey && groups[0] ? ' for ' + esc(groups[0].name) : '') + '. Each code opens that certificate’s page.</p></div>' +
+          '<div class="no-print" style="display:flex;gap:10px"><a class="btn btn-ghost" href="/coa">Back to library</a>' +
+          '<button class="btn btn-blue" type="button" onclick="window.print()">Print</button></div></div>' +
+        (labels.length ? '<div class="labels">' + labels.map(function (c) {
+          return '<div class="label"><img src="/api/public/coa/' + encodeURIComponent(c.code) + '/qr.svg" alt="QR code for COA ' + esc(c.code) + '">' +
+            '<b>' + esc(productName(c)) + '</b>' + (c.label ? '<span>' + esc(c.label) + '</span>' : '') +
+            '<span class="code">' + esc(host + '/coa/' + c.code) + '</span></div>';
+        }).join('') + '</div>' : '<p>No certificates to print yet.</p>');
+    });
+  }
+})();
+</script>
+</body>
+</html>

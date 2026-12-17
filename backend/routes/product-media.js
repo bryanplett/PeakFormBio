@@ -16,8 +16,19 @@
 //                  (one per product and kind; choosing it moves the flag off the others)
 // Nothing is ever deleted unless the admin removes it, or swaps the file of one
 // upload (replace_id), which keeps that upload's label and mode.
+//
+// COA library + QR codes. Every COA gets a permanent short `code` (e.g. K7QH2M)
+// that survives "Replace file", so a printed QR code never goes stale.
+//   GET    /api/public/coa                        every COA (no bytes)
+//   GET    /api/public/coa/:code                  one COA
+//   GET    /api/public/coa/:code/qr.svg|qr.png    QR code that opens /coa/:code
+// The pages themselves (/coa and /coa/:code) are served by server.js → coa.html.
+// Set PUBLIC_SITE_URL (e.g. https://www.peakformbio.com) to fix the domain the
+// QR codes point at; otherwise the domain of the request is used.
 import { Router } from 'express';
 import multer from 'multer';
+import crypto from 'crypto';
+import QRCode from 'qrcode';
 import pool from '../db.js';
 import { requireAdmin } from '../middleware/auth.js';
 
@@ -31,6 +42,16 @@ const MAX_BYTES = 15 * 1024 * 1024;
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_BYTES, files: 1 } });
 
 export const normKey = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 120);
+// No 0/O/1/I so codes are easy to read off a label.
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const newCode = () => Array.from({ length: 6 }, () => CODE_CHARS[crypto.randomInt(CODE_CHARS.length)]).join('');
+const normCode = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+export const siteBase = (req) => {
+  if (process.env.PUBLIC_SITE_URL) return process.env.PUBLIC_SITE_URL.replace(/\/+$/, '');
+  const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+  return `${proto}://${req.get('host')}`;
+};
+
 const safeName = (s) => String(s || 'file').replace(/[^a-zA-Z0-9._-]+/g, '_').slice(-120) || 'file';
 
 export async function ensureProductMediaTable() {
@@ -48,19 +69,29 @@ export async function ensureProductMediaTable() {
   );`);
   await pool.query("ALTER TABLE product_media ADD COLUMN IF NOT EXISTS mode text NOT NULL DEFAULT 'add'");
   await pool.query('CREATE INDEX IF NOT EXISTS product_media_key_idx ON product_media (product_key, kind)');
+  await pool.query('ALTER TABLE product_media ADD COLUMN IF NOT EXISTS code text');
+  await pool.query('CREATE UNIQUE INDEX IF NOT EXISTS product_media_code_idx ON product_media (code) WHERE code IS NOT NULL');
+  // Give every COA uploaded before codes existed its permanent code.
+  const { rows } = await pool.query("SELECT id FROM product_media WHERE kind = 'coa' AND code IS NULL");
+  for (const r of rows) {
+    for (let i = 0; i < 5; i++) {
+      try { await pool.query('UPDATE product_media SET code = $1 WHERE id = $2', [newCode(), r.id]); break; }
+      catch (e) { if (e.code !== '23505') throw e; }          // retry on the rare duplicate
+    }
+  }
 }
 
 const row = (r) => ({
   id: r.id, key: r.product_key, product: r.product, kind: r.kind, label: r.label || '', mode: r.mode || 'add',
   filename: r.filename, mime: r.mime, size: r.size, uploaded_at: r.uploaded_at,
   url: `/api/public/product-media/${r.id}/${encodeURIComponent(r.filename)}`,
+  ...(r.code ? { code: r.code, page: `/coa/${r.code}` } : {}),
 });
+const COLS = 'id, product_key, product, kind, label, mode, filename, mime, size, uploaded_at, code';
 
 router.get('/public/product-media', async (_req, res) => {
   try {
-    const { rows } = await pool.query(
-      `SELECT id, product_key, product, kind, label, mode, filename, mime, size, uploaded_at
-         FROM product_media ORDER BY product_key, kind, uploaded_at`);
+    const { rows } = await pool.query(`SELECT ${COLS} FROM product_media ORDER BY product_key, kind, uploaded_at`);
     res.set('Cache-Control', 'no-cache');
     res.json({ media: rows.map(row) });
   } catch (e) {
@@ -78,6 +109,53 @@ router.get('/public/product-media/:id/:name?', async (req, res) => {
     res.set('Content-Disposition', `inline; filename="${safeName(rows[0].filename)}"`);
     res.set('X-Content-Type-Options', 'nosniff');
     res.send(rows[0].data);
+  } catch (e) {
+    res.status(500).end();
+  }
+});
+
+// ── COA library ────────────────────────────────────────────────────────────
+router.get('/public/coa', async (_req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT ${COLS} FROM product_media WHERE kind = 'coa' AND code IS NOT NULL ORDER BY product_key, uploaded_at DESC`);
+    res.set('Cache-Control', 'no-cache');
+    res.json({ coas: rows.map(row) });
+  } catch (e) {
+    res.json({ coas: [] });
+  }
+});
+
+router.get('/public/coa/:code', async (req, res) => {
+  const code = normCode(req.params.code);
+  if (!code) return res.status(404).json({ message: 'Not found.' });
+  try {
+    const { rows } = await pool.query(`SELECT ${COLS} FROM product_media WHERE kind = 'coa' AND code = $1`, [code]);
+    if (!rows[0]) return res.status(404).json({ message: 'Not found.' });
+    res.set('Cache-Control', 'no-cache');
+    res.json({ coa: row(rows[0]) });
+  } catch (e) {
+    res.status(500).json({ message: e.message });
+  }
+});
+
+router.get('/public/coa/:code/qr.:fmt', async (req, res) => {
+  const code = normCode(req.params.code);
+  const fmt = req.params.fmt === 'png' ? 'png' : req.params.fmt === 'svg' ? 'svg' : null;
+  if (!code || !fmt) return res.status(404).end();
+  try {
+    const { rows } = await pool.query("SELECT 1 FROM product_media WHERE kind = 'coa' AND code = $1", [code]);
+    if (!rows[0]) return res.status(404).end();
+    const target = `${siteBase(req)}/coa/${code}`;
+    const opts = { errorCorrectionLevel: 'M', margin: 2, color: { dark: '#000000', light: '#ffffff' } };
+    res.set('Cache-Control', 'public, max-age=86400');
+    if (req.query.download) res.set('Content-Disposition', `attachment; filename="PeakFormBio-COA-${code}.${fmt}"`);
+    if (fmt === 'svg') {
+      res.type('image/svg+xml').send(await QRCode.toString(target, { ...opts, type: 'svg' }));
+    } else {
+      const width = Math.min(2000, Math.max(120, parseInt(req.query.size, 10) || 600));
+      res.type('image/png').send(await QRCode.toBuffer(target, { ...opts, width }));
+    }
   } catch (e) {
     res.status(500).end();
   }
@@ -101,24 +179,33 @@ router.post('/admin/product-media', requireAdmin, (req, res) => {
     let mode = req.body.mode === 'replace' && kind !== 'coa' ? 'replace' : 'add';
     let label = String(req.body.label || '').slice(0, 120);
     const replaceId = /^[0-9a-f-]{36}$/i.test(req.body.replace_id || '') ? req.body.replace_id : null;
+    let code = null;
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
       if (replaceId) {                                  // swap the file of one existing upload
-        const old = await client.query('SELECT label, mode FROM product_media WHERE id = $1 AND product_key = $2 AND kind = $3', [replaceId, key, kind]);
+        const old = await client.query('SELECT label, mode, code FROM product_media WHERE id = $1 AND product_key = $2 AND kind = $3', [replaceId, key, kind]);
         if (old.rows[0]) {
+          code = old.rows[0].code || null;               // a swapped COA keeps its QR code
           if (!req.body.label) label = old.rows[0].label || '';
           if (!req.body.mode) mode = old.rows[0].mode || 'add';
           await client.query('DELETE FROM product_media WHERE id = $1', [replaceId]);
         }
       }
       if (mode === 'replace') await client.query("UPDATE product_media SET mode = 'add' WHERE product_key = $1 AND kind = $2", [key, kind]);
+      if (kind === 'coa' && !code) {
+        for (let i = 0; i < 5 && !code; i++) {
+          const c = newCode();
+          const taken = await client.query('SELECT 1 FROM product_media WHERE code = $1', [c]);
+          if (!taken.rows[0]) code = c;
+        }
+      }
       const { rows } = await client.query(
-        `INSERT INTO product_media (product_key, product, kind, label, mode, filename, mime, size, data)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-         RETURNING id, product_key, product, kind, label, mode, filename, mime, size, uploaded_at`,
+        `INSERT INTO product_media (product_key, product, kind, label, mode, filename, mime, size, data, code)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         RETURNING ${COLS}`,
         [key, String(req.body.product || '').slice(0, 120), kind, label, mode,
-         safeName(f.originalname), f.mimetype, f.size, f.buffer]);
+         safeName(f.originalname), f.mimetype, f.size, f.buffer, kind === 'coa' ? code : null]);
       await client.query('COMMIT');
       res.json({ ok: true, item: row(rows[0]) });
     } catch (e) {

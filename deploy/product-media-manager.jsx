@@ -94,8 +94,8 @@
     const btn = { background: 'rgba(255,255,255,0.06)', color: '#f5f5f7', border: '1px solid rgba(255,255,255,0.14)', borderRadius: 980,
       padding: '5px 11px', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' };
     return (
-      <div style={{ display: 'flex', gap: 10, alignItems: 'center', padding: 8, borderRadius: 12, background: 'rgba(255,255,255,0.03)',
-        border: '1px solid rgba(255,255,255,0.07)', opacity: busy ? 0.55 : 1 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', padding: 8, borderRadius: 12, background: 'rgba(255,255,255,0.03)',
+        border: '1px solid rgba(255,255,255,0.07)', opacity: busy ? 0.55 : 1, minWidth: 0 }}>
         <a href={m.url} target="_blank" rel="noopener noreferrer" title="Open"
           style={{ flex: 'none', width: 54, height: 54, borderRadius: 8, overflow: 'hidden', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' }}>
           {pdf ? <span style={{ fontSize: 12, fontWeight: 800, color: '#c0392b' }}>PDF</span>
@@ -124,6 +124,38 @@
           <input ref={fileRef} type="file" style={{ display: 'none' }} accept={kind === 'coa' ? 'application/pdf,image/png,image/jpeg,image/webp' : 'image/png,image/jpeg,image/webp'}
             onChange={e => { const f = e.target.files[0]; e.target.value = ''; if (f) swapFile(f); }} />
         </div>
+        {kind === 'coa' && m.code && <CoaQr m={m} setMsg={setMsg} />}
+      </div>
+    );
+  };
+
+  // ── QR code + permanent link for one COA ─────────────────────────────────
+  // The code stays the same when the file is replaced, so printed QR codes keep working.
+  const CoaQr = ({ m, setMsg }) => {
+    const link = location.origin + '/coa/' + m.code;
+    const qr = '/api/public/coa/' + encodeURIComponent(m.code) + '/qr';
+    const small = { fontSize: 12, color: BLUE, background: 'none', border: 0, padding: 0, cursor: 'pointer', fontFamily: 'inherit', textDecoration: 'none', whiteSpace: 'nowrap' };
+    const copy = () => {
+      const done = () => setMsg('✓ Link copied: ' + link);
+      if (navigator.clipboard) navigator.clipboard.writeText(link).then(done, () => window.prompt('Copy this link', link));
+      else window.prompt('Copy this link', link);
+    };
+    return (
+      <div style={{ flexBasis: '100%', display: 'flex', gap: 12, alignItems: 'center', paddingTop: 8, borderTop: '1px solid rgba(255,255,255,0.07)' }}>
+        <a href={qr + '.png?size=1000&download=1'} title="Download QR code" style={{ flex: 'none', lineHeight: 0 }}>
+          <img src={qr + '.svg'} alt={'QR code for COA ' + m.code} width="56" height="56" style={{ background: '#fff', borderRadius: 6 }} />
+        </a>
+        <div style={{ display: 'grid', gap: 3, minWidth: 0 }}>
+          <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>
+            COA code <b style={{ color: '#f5f5f7', fontFamily: 'ui-monospace, Menlo, monospace', letterSpacing: '0.05em' }}>{m.code}</b>
+          </div>
+          <div style={{ display: 'flex', gap: '4px 14px', flexWrap: 'wrap' }}>
+            <a style={small} href={qr + '.png?size=1000&download=1'}>Download QR</a>
+            <a style={small} href={qr + '.svg?download=1'}>SVG</a>
+            <button type="button" style={small} onClick={copy}>Copy link</button>
+            <a style={small} href={'/coa/' + m.code} target="_blank" rel="noopener noreferrer">Open page</a>
+          </div>
+        </div>
       </div>
     );
   };
@@ -136,7 +168,7 @@
     const T = {
       photo: { title: 'Product card', sub: 'The picture on the store card and product page.', accept: 'image/png,image/jpeg,image/webp', hint: 'PNG, JPG or WebP · up to 15 MB' },
       info:  { title: 'Info card', sub: 'The card in the product page gallery (next to the photo).', accept: 'image/png,image/jpeg,image/webp', hint: 'PNG, JPG or WebP · up to 15 MB' },
-      coa:   { title: 'Certificates of analysis', sub: 'Shown on the product page. Add one per lot or strength.', accept: 'application/pdf,image/png,image/jpeg,image/webp', hint: 'PDF, PNG, JPG or WebP · up to 15 MB' },
+      coa:   { title: 'Certificates of analysis', sub: 'Shown on the product page and in the public COA library. Each gets its own QR code. Add one per lot or strength.', accept: 'application/pdf,image/png,image/jpeg,image/webp', hint: 'PDF, PNG, JPG or WebP · up to 15 MB' },
     }[kind];
 
     // What clients see right now
@@ -193,6 +225,11 @@
               {items.filter(m => m.mode !== 'replace').length > 0 && <div style={{ color: BLUE }}>+ {items.filter(m => m.mode !== 'replace').length} added to gallery</div>}
             </div>
           </div>
+        )}
+
+        {kind === 'coa' && items.length > 0 && (
+          <a href={'/coa?print=1&product=' + encodeURIComponent(product.key)} target="_blank" rel="noopener noreferrer"
+            style={{ fontSize: 12.5, color: BLUE, textDecoration: 'none', fontWeight: 600 }}>Print QR labels for {product.base} →</a>
         )}
 
         {items.length > 0 && (
@@ -293,6 +330,10 @@
           {chip('all', `All (${products.length})`)}
           {chip('nocoa', `Missing COA (${missingCoa})`)}
           {chip('uploads', 'Has uploads')}
+          <span style={{ marginLeft: 'auto', display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+            <a href="/coa" target="_blank" rel="noopener noreferrer" style={{ fontSize: 13, color: BLUE, textDecoration: 'none', fontWeight: 600 }}>Public COA library ↗</a>
+            <a href="/coa?print=1" target="_blank" rel="noopener noreferrer" style={{ fontSize: 13, color: BLUE, textDecoration: 'none', fontWeight: 600 }}>Print all COA QR codes ↗</a>
+          </span>
         </div>
 
         <div style={{ display: 'grid', gap: 10 }}>
