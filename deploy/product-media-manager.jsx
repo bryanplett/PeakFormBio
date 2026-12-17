@@ -152,6 +152,8 @@
           <div style={{ display: 'flex', gap: '4px 14px', flexWrap: 'wrap' }}>
             <a style={small} href={qr + '.png?size=1000&download=1'}>Download QR</a>
             <a style={small} href={qr + '.svg?download=1'}>SVG</a>
+            <a style={small} href={qr + '.png?size=1000&color=white&download=1'} title="White code on a transparent background, for dark labels">White QR</a>
+            <a style={small} href={qr + '.svg?color=white&download=1'}>White SVG</a>
             <button type="button" style={small} onClick={copy}>Copy link</button>
             <a style={small} href={'/coa/' + m.code} target="_blank" rel="noopener noreferrer">Open page</a>
           </div>

@@ -21,7 +21,7 @@
 // that survives "Replace file", so a printed QR code never goes stale.
 //   GET    /api/public/coa                        every COA (no bytes)
 //   GET    /api/public/coa/:code                  one COA
-//   GET    /api/public/coa/:code/qr.svg|qr.png    QR code that opens /coa/:code
+//   GET    /api/public/coa/:code/qr.svg|qr.png    QR code that opens /coa/:code (?color=white for dark backgrounds)
 // The pages themselves (/coa and /coa/:code) are served by server.js → coa.html.
 // Set PUBLIC_SITE_URL (e.g. https://www.peakformbio.com) to fix the domain the
 // QR codes point at; otherwise the domain of the request is used.
@@ -147,9 +147,12 @@ router.get('/public/coa/:code/qr.:fmt', async (req, res) => {
     const { rows } = await pool.query("SELECT 1 FROM product_media WHERE kind = 'coa' AND code = $1", [code]);
     if (!rows[0]) return res.status(404).end();
     const target = `${siteBase(req)}/coa/${code}`;
-    const opts = { errorCorrectionLevel: 'M', margin: 2, color: { dark: '#000000', light: '#ffffff' } };
+    // ?color=white → white code on a transparent background, for dark labels and boxes.
+    const white = req.query.color === 'white';
+    const opts = { errorCorrectionLevel: 'M', margin: 2,
+      color: white ? { dark: '#ffffffff', light: '#00000000' } : { dark: '#000000', light: '#ffffff' } };
     res.set('Cache-Control', 'public, max-age=86400');
-    if (req.query.download) res.set('Content-Disposition', `attachment; filename="PeakFormBio-COA-${code}.${fmt}"`);
+    if (req.query.download) res.set('Content-Disposition', `attachment; filename="PeakFormBio-COA-${code}${white ? '-white' : ''}.${fmt}"`);
     if (fmt === 'svg') {
       res.type('image/svg+xml').send(await QRCode.toString(target, { ...opts, type: 'svg' }));
     } else {
