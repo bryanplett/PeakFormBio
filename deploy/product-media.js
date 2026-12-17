@@ -38,7 +38,11 @@
 
   global.loadProductMedia = function (force) {
     if (pending && !force) return pending;
-    pending = fetch('/api/public/product-media', { headers: { Accept: 'application/json' }, cache: 'no-cache' })
+    // Admin screens (window.PFB_MEDIA_ADMIN) also need hidden COAs and their blur status.
+    var tok = '';
+    try { tok = global.PFB_MEDIA_ADMIN ? (localStorage.getItem('_pfb_token') || '') : ''; } catch (e) {}
+    pending = fetch(tok ? '/api/admin/product-media' : '/api/public/product-media',
+      { headers: tok ? { Accept: 'application/json', Authorization: 'Bearer ' + tok } : { Accept: 'application/json' }, cache: 'no-cache' })
       .then(function (r) { return r.ok ? r.json() : { media: [] }; })
       .catch(function () { return { media: [] }; })
       .then(function (d) {

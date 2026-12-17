@@ -23,12 +23,23 @@
 //   GET    /api/public/coa/:code                  one COA
 //   GET    /api/public/coa/:code/qr.svg|qr.png    QR code that opens /coa/:code (?color=white for dark backgrounds)
 // The pages themselves (/coa and /coa/:code) are served by server.js → coa.html.
+//
+// COA blurring (lib/coa-redact.js). Client details, lab verification info and
+// QR codes are blurred on every COA. The upload is kept in `original` (admins
+// only); `data` holds the blurred copy, which is the only one ever served.
+// A COA is public only once redact_status = 'done' (pending/failed are hidden).
+//   GET    /api/admin/product-media                every file incl. hidden COAs + blur status
+//   GET    /api/admin/coa/:id/pages                original pages (PNG) + blur boxes, for the editor
+//   GET    /api/admin/coa/:id/original             the unblurred upload
+//   PUT    /api/admin/coa/:id/blur                 { boxes } → re-blur with exactly these areas
+//   POST   /api/admin/coa/:id/blur/auto            re-run automatic detection
 // Set PUBLIC_SITE_URL (e.g. https://www.peakformbio.com) to fix the domain the
 // QR codes point at; otherwise the domain of the request is used.
 import { Router } from 'express';
 import multer from 'multer';
 import crypto from 'crypto';
 import QRCode from 'qrcode';
+import { redactCoa, renderPages } from '../lib/coa-redact.js';
 import pool from '../db.js';
 import { requireAdmin } from '../middleware/auth.js';
 
@@ -70,6 +81,17 @@ export async function ensureProductMediaTable() {
   await pool.query("ALTER TABLE product_media ADD COLUMN IF NOT EXISTS mode text NOT NULL DEFAULT 'add'");
   await pool.query('CREATE INDEX IF NOT EXISTS product_media_key_idx ON product_media (product_key, kind)');
   await pool.query('ALTER TABLE product_media ADD COLUMN IF NOT EXISTS code text');
+  for (const col of ['original bytea', 'original_mime text', 'original_filename text', 'redact_status text',
+                     'redact_boxes jsonb', 'redact_auto integer', 'redact_manual boolean', 'redact_note text', 'redacted_at timestamptz']) {
+    await pool.query(`ALTER TABLE product_media ADD COLUMN IF NOT EXISTS ${col}`);
+  }
+  // COAs uploaded before blurring existed: keep the upload as the private
+  // original, hide the COA, and blur it in the background.
+  const moved = await pool.query(
+    `UPDATE product_media SET original = data, original_mime = mime, original_filename = filename,
+            data = ''::bytea, redact_status = 'pending'
+      WHERE kind = 'coa' AND redact_status IS NULL`);
+  if (moved.rowCount) console.log(`COA blur: ${moved.rowCount} existing COA(s) queued.`);
   await pool.query('CREATE UNIQUE INDEX IF NOT EXISTS product_media_code_idx ON product_media (code) WHERE code IS NOT NULL');
   // Give every COA uploaded before codes existed its permanent code.
   const { rows } = await pool.query("SELECT id FROM product_media WHERE kind = 'coa' AND code IS NULL");
@@ -79,19 +101,64 @@ export async function ensureProductMediaTable() {
       catch (e) { if (e.code !== '23505') throw e; }          // retry on the rare duplicate
     }
   }
+  setTimeout(() => processPendingCoas().catch(e => console.error('COA blur:', e.message)), 2000);
+}
+
+// ── Blurring ───────────────────────────────────────────────────────────────
+// Public file name: neutral, because uploads are often named after the
+// supplier or the lab task (e.g. "GoldenPeptide_Task48213.pdf").
+async function blurOne(id, boxes) {
+  const { rows } = await pool.query('SELECT original, original_mime, code FROM product_media WHERE id = $1', [id]);
+  const r = rows[0];
+  if (!r || !r.original) throw new Error('Original file not found.');
+  try {
+    const out = await redactCoa(r.original, r.original_mime, boxes ? { boxes } : {});
+    await pool.query(
+      `UPDATE product_media SET data = $2, mime = $3, filename = $4, size = $5, redact_boxes = $6,
+              redact_auto = $7, redact_manual = $8, redact_status = 'done', redact_note = NULL, redacted_at = now()
+        WHERE id = $1`,
+      [id, out.data, out.mime, `COA-${r.code || 'file'}.${out.ext}`, out.data.length, JSON.stringify(out.boxes),
+       out.autoCount, !!boxes]);
+  } catch (e) {
+    await pool.query("UPDATE product_media SET redact_status = 'failed', redact_note = $2 WHERE id = $1", [id, String(e.message || e).slice(0, 300)]);
+    throw e;
+  }
+}
+
+let draining = false;
+export async function processPendingCoas() {
+  if (draining) return;
+  draining = true;
+  try {
+    for (;;) {
+      const { rows } = await pool.query(
+        "SELECT id FROM product_media WHERE kind = 'coa' AND redact_status = 'pending' ORDER BY uploaded_at LIMIT 1");
+      if (!rows[0]) break;
+      try { await blurOne(rows[0].id); console.log('COA blur: done', rows[0].id); }
+      catch (e) { console.error('COA blur: failed', rows[0].id, e.message); }
+    }
+  } finally { draining = false; }
 }
 
 const row = (r) => ({
   id: r.id, key: r.product_key, product: r.product, kind: r.kind, label: r.label || '', mode: r.mode || 'add',
   filename: r.filename, mime: r.mime, size: r.size, uploaded_at: r.uploaded_at,
-  url: `/api/public/product-media/${r.id}/${encodeURIComponent(r.filename)}`,
+  // COA links change whenever the blur is redone, so no browser keeps an older copy.
+  url: `/api/public/product-media/${r.id}/${encodeURIComponent(r.filename)}` + (r.redacted_at ? `?v=${new Date(r.redacted_at).getTime()}` : ''),
   ...(r.code ? { code: r.code, page: `/coa/${r.code}` } : {}),
 });
-const COLS = 'id, product_key, product, kind, label, mode, filename, mime, size, uploaded_at, code';
+const adminRow = (r) => ({
+  ...row(r),
+  ...(r.kind === 'coa' ? { original_filename: r.original_filename || '', blur: { status: r.redact_status || 'pending', auto: r.redact_auto || 0, manual: !!r.redact_manual, note: r.redact_note || '' } } : {}),
+});
+const COLS = 'id, product_key, product, kind, label, mode, filename, mime, size, uploaded_at, code, redacted_at';
+const ADMIN_COLS = COLS + ', redact_status, redact_auto, redact_manual, redact_note, original_filename';
+// Public queries only ever see COAs whose blurred copy is ready.
+const PUBLIC_OK = "(kind <> 'coa' OR redact_status = 'done')";
 
 router.get('/public/product-media', async (_req, res) => {
   try {
-    const { rows } = await pool.query(`SELECT ${COLS} FROM product_media ORDER BY product_key, kind, uploaded_at`);
+    const { rows } = await pool.query(`SELECT ${COLS} FROM product_media WHERE ${PUBLIC_OK} ORDER BY product_key, kind, uploaded_at`);
     res.set('Cache-Control', 'no-cache');
     res.json({ media: rows.map(row) });
   } catch (e) {
@@ -102,10 +169,10 @@ router.get('/public/product-media', async (_req, res) => {
 router.get('/public/product-media/:id/:name?', async (req, res) => {
   if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return res.status(404).end();
   try {
-    const { rows } = await pool.query('SELECT filename, mime, data FROM product_media WHERE id = $1', [req.params.id]);
+    const { rows } = await pool.query(`SELECT kind, filename, mime, data FROM product_media WHERE id = $1 AND ${PUBLIC_OK}`, [req.params.id]);
     if (!rows[0]) return res.status(404).end();
     res.set('Content-Type', rows[0].mime);
-    res.set('Cache-Control', 'public, max-age=31536000, immutable');
+    res.set('Cache-Control', rows[0].kind === 'coa' ? 'public, max-age=600' : 'public, max-age=31536000, immutable');
     res.set('Content-Disposition', `inline; filename="${safeName(rows[0].filename)}"`);
     res.set('X-Content-Type-Options', 'nosniff');
     res.send(rows[0].data);
@@ -118,7 +185,7 @@ router.get('/public/product-media/:id/:name?', async (req, res) => {
 router.get('/public/coa', async (_req, res) => {
   try {
     const { rows } = await pool.query(
-      `SELECT ${COLS} FROM product_media WHERE kind = 'coa' AND code IS NOT NULL ORDER BY product_key, uploaded_at DESC`);
+      `SELECT ${COLS} FROM product_media WHERE kind = 'coa' AND code IS NOT NULL AND ${PUBLIC_OK} ORDER BY product_key, uploaded_at DESC`);
     res.set('Cache-Control', 'no-cache');
     res.json({ coas: rows.map(row) });
   } catch (e) {
@@ -130,7 +197,7 @@ router.get('/public/coa/:code', async (req, res) => {
   const code = normCode(req.params.code);
   if (!code) return res.status(404).json({ message: 'Not found.' });
   try {
-    const { rows } = await pool.query(`SELECT ${COLS} FROM product_media WHERE kind = 'coa' AND code = $1`, [code]);
+    const { rows } = await pool.query(`SELECT ${COLS} FROM product_media WHERE kind = 'coa' AND code = $1 AND ${PUBLIC_OK}`, [code]);
     if (!rows[0]) return res.status(404).json({ message: 'Not found.' });
     res.set('Cache-Control', 'no-cache');
     res.json({ coa: row(rows[0]) });
@@ -203,13 +270,23 @@ router.post('/admin/product-media', requireAdmin, (req, res) => {
           if (!taken.rows[0]) code = c;
         }
       }
+      const isCoa = kind === 'coa';
       const { rows } = await client.query(
-        `INSERT INTO product_media (product_key, product, kind, label, mode, filename, mime, size, data, code)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-         RETURNING ${COLS}`,
+        `INSERT INTO product_media (product_key, product, kind, label, mode, filename, mime, size, data, code,
+                                    original, original_mime, original_filename, redact_status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+         RETURNING ${ADMIN_COLS}`,
         [key, String(req.body.product || '').slice(0, 120), kind, label, mode,
-         safeName(f.originalname), f.mimetype, f.size, f.buffer, kind === 'coa' ? code : null]);
+         isCoa ? `COA-${code}` : safeName(f.originalname), f.mimetype, f.size,
+         isCoa ? Buffer.alloc(0) : f.buffer,           // a COA's public copy is filled in by the blur
+         isCoa ? code : null,
+         isCoa ? f.buffer : null, isCoa ? f.mimetype : null, isCoa ? safeName(f.originalname) : null, isCoa ? 'pending' : null]);
       await client.query('COMMIT');
+      if (isCoa) {
+        try { await blurOne(rows[0].id); } catch (e) { /* saved as failed; the admin sees it */ }
+        const again = await pool.query(`SELECT ${ADMIN_COLS} FROM product_media WHERE id = $1`, [rows[0].id]);
+        return res.json({ ok: true, item: adminRow(again.rows[0]) });
+      }
       res.json({ ok: true, item: row(rows[0]) });
     } catch (e) {
       await client.query('ROLLBACK').catch(() => {});
@@ -218,6 +295,74 @@ router.post('/admin/product-media', requireAdmin, (req, res) => {
       client.release();
     }
   });
+});
+
+router.get('/admin/product-media', requireAdmin, async (_req, res) => {
+  try {
+    const { rows } = await pool.query(`SELECT ${ADMIN_COLS} FROM product_media ORDER BY product_key, kind, uploaded_at`);
+    res.set('Cache-Control', 'no-store');
+    res.json({ media: rows.map(adminRow) });
+  } catch (e) {
+    res.status(500).json({ message: e.message });
+  }
+});
+
+const coaId = (req, res) => {
+  if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) { res.status(404).json({ message: 'Not found.' }); return null; }
+  return req.params.id;
+};
+
+router.get('/admin/coa/:id/original', requireAdmin, async (req, res) => {
+  const id = coaId(req, res); if (!id) return;
+  const { rows } = await pool.query("SELECT original, original_mime, original_filename FROM product_media WHERE id = $1 AND kind = 'coa'", [id]);
+  if (!rows[0] || !rows[0].original) return res.status(404).json({ message: 'Not found.' });
+  res.set('Content-Type', rows[0].original_mime);
+  res.set('Cache-Control', 'no-store');
+  res.set('Content-Disposition', `inline; filename="${safeName(rows[0].original_filename)}"`);
+  res.send(rows[0].original);
+});
+
+router.get('/admin/coa/:id/pages', requireAdmin, async (req, res) => {
+  const id = coaId(req, res); if (!id) return;
+  try {
+    const { rows } = await pool.query("SELECT original, original_mime, redact_boxes FROM product_media WHERE id = $1 AND kind = 'coa'", [id]);
+    if (!rows[0] || !rows[0].original) return res.status(404).json({ message: 'Not found.' });
+    const pages = await renderPages(rows[0].original, rows[0].original_mime);
+    res.set('Cache-Control', 'no-store');
+    res.json({ pages, boxes: rows[0].redact_boxes || [] });
+  } catch (e) {
+    res.status(500).json({ message: e.message });
+  }
+});
+
+const cleanBoxes = (list, pages = 15) => (Array.isArray(list) ? list : []).slice(0, 400).map(b => {
+  const n = (v) => Math.max(0, Math.min(1, Number(v) || 0));
+  const x = n(b.x), y = n(b.y);
+  return { page: Math.max(0, Math.min(pages - 1, parseInt(b.page, 10) || 0)), x, y,
+           w: Math.min(1 - x, n(b.w)), h: Math.min(1 - y, n(b.h)),
+           kind: ['client', 'link', 'qr', 'manual'].includes(b.kind) ? b.kind : 'manual', auto: !!b.auto };
+}).filter(b => b.w > 0.002 && b.h > 0.002);
+
+router.put('/admin/coa/:id/blur', requireAdmin, async (req, res) => {
+  const id = coaId(req, res); if (!id) return;
+  try {
+    await blurOne(id, cleanBoxes(req.body && req.body.boxes));
+    const { rows } = await pool.query(`SELECT ${ADMIN_COLS} FROM product_media WHERE id = $1`, [id]);
+    res.json({ ok: true, item: adminRow(rows[0]) });
+  } catch (e) {
+    res.status(500).json({ message: 'Could not blur this COA: ' + e.message });
+  }
+});
+
+router.post('/admin/coa/:id/blur/auto', requireAdmin, async (req, res) => {
+  const id = coaId(req, res); if (!id) return;
+  try {
+    await blurOne(id);
+    const { rows } = await pool.query(`SELECT ${ADMIN_COLS} FROM product_media WHERE id = $1`, [id]);
+    res.json({ ok: true, item: adminRow(rows[0]) });
+  } catch (e) {
+    res.status(500).json({ message: 'Could not blur this COA: ' + e.message });
+  }
 });
 
 router.patch('/admin/product-media/:id', requireAdmin, async (req, res) => {

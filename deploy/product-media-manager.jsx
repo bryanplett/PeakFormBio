@@ -10,6 +10,7 @@
 
 (function (global) {
   const BLUE = '#2997ff';
+  global.PFB_MEDIA_ADMIN = true;     // product-media.js then loads hidden COAs + blur status too
   const tok = () => localStorage.getItem('_pfb_token') || '';
   const keyOf = (label) => (global.productMediaKey ? global.productMediaKey(label) : String(label || '').toLowerCase().trim());
 
@@ -74,9 +75,145 @@
     );
   };
 
+  // ── COA blur: status line ────────────────────────────────────────────────
+  const BlurStatus = ({ m, onEdit, onAuto, onOriginal, busy }) => {
+    const b = m.blur || { status: 'pending' };
+    const link = { fontSize: 12, color: BLUE, background: 'none', border: 0, padding: 0, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' };
+    let tone = BLUE, text = 'Blurring…', note = 'Hidden from the site until the blur is done.';
+    if (b.status === 'done' && (b.auto > 0 || b.manual)) {
+      tone = '#30d158';
+      text = b.manual ? 'Blurred · edited by you' : `Blurred · ${b.auto} area${b.auto === 1 ? '' : 's'} found`;
+      note = 'Live. Check it once: open Edit blur and look for anything that was missed.';
+    } else if (b.status === 'done') {
+      tone = '#ff9f0a'; text = 'Nothing found to blur';
+      note = 'Live, but nothing was detected. Open Edit blur and mark the client name and verify details by hand.';
+    } else if (b.status === 'failed') {
+      tone = '#ff6961'; text = 'Blur failed · hidden';
+      note = /password/i.test(b.note || '')
+        ? 'This PDF is password-protected, so it can’t be blurred. It stays off the site. Upload an unlocked copy with Replace file.'
+        : 'Couldn’t read this file (it may be damaged or an unusual format). It stays off the site. Try Replace file with a PDF, PNG or JPG.';
+    }
+    return (
+      <div style={{ flexBasis: '100%', display: 'grid', gap: 4, paddingTop: 8, borderTop: '1px solid rgba(255,255,255,0.07)' }}>
+        <div>{pill(text, tone)}</div>
+        <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.5)', lineHeight: 1.4 }}>{note}</div>
+        <div style={{ display: 'flex', gap: '4px 14px', flexWrap: 'wrap' }}>
+          <button type="button" style={link} disabled={busy} onClick={onEdit}>Edit blur</button>
+          <button type="button" style={link} disabled={busy} onClick={onAuto}>Redo automatic blur</button>
+          <button type="button" style={link} disabled={busy} onClick={onOriginal}>View original</button>
+        </div>
+      </div>
+    );
+  };
+
+  // ── COA blur editor ──────────────────────────────────────────────────────
+  // Shows the ORIGINAL pages with every blur area on top (frosted, so you see
+  // the effect). Drag on a page to add an area; × removes one. Save re-renders
+  // the public copy from the original with exactly these areas.
+  const BlurEditor = ({ m, product, onClose, onSaved }) => {
+    const [pages, setPages] = React.useState(null);
+    const [boxes, setBoxes] = React.useState([]);
+    const [err, setErr] = React.useState('');
+    const [saving, setSaving] = React.useState(false);
+    const [drawMode, setDrawMode] = React.useState(false);
+    const [draft, setDraft] = React.useState(null);
+    const start = React.useRef(null);
+    React.useEffect(() => {
+      api('GET', '/api/admin/coa/' + m.id + '/pages')
+        .then(d => { setPages(d.pages); setBoxes(d.boxes || []); })
+        .catch(e => setErr(e.message));
+      const esc = (e) => { if (e.key === 'Escape') onClose(); };
+      document.addEventListener('keydown', esc);
+      const prev = document.body.style.overflow; document.body.style.overflow = 'hidden';
+      return () => { document.removeEventListener('keydown', esc); document.body.style.overflow = prev; };
+    }, []);
+
+    const rel = (e, el) => {
+      const r = el.getBoundingClientRect();
+      return { x: Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), y: Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) };
+    };
+    const down = (page) => (e) => {
+      if (e.target.closest('[data-box]')) return;
+      if (e.pointerType !== 'mouse' && !drawMode) return;
+      e.preventDefault();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      const p = rel(e, e.currentTarget);
+      start.current = { page, ...p };
+      setDraft({ page, x: p.x, y: p.y, w: 0, h: 0 });
+    };
+    const move = (e) => {
+      if (!start.current) return;
+      const p = rel(e, e.currentTarget), s = start.current;
+      setDraft({ page: s.page, x: Math.min(s.x, p.x), y: Math.min(s.y, p.y), w: Math.abs(p.x - s.x), h: Math.abs(p.y - s.y) });
+    };
+    const up = () => {
+      if (draft && draft.w > 0.006 && draft.h > 0.004) setBoxes(bs => [...bs, { ...draft, kind: 'manual', auto: false }]);
+      start.current = null; setDraft(null);
+    };
+    const save = async () => {
+      setSaving(true); setErr('');
+      try { await api('PUT', '/api/admin/coa/' + m.id + '/blur', { boxes }); onSaved('Blur saved and published'); }
+      catch (e) { setErr(e.message); setSaving(false); }
+    };
+    const frost = { position: 'absolute', backdropFilter: 'blur(7px)', WebkitBackdropFilter: 'blur(7px)', background: 'rgba(41,151,255,0.10)', border: '1.5px solid ' + BLUE, borderRadius: 3 };
+    const btn = { background: 'rgba(255,255,255,0.06)', color: '#f5f5f7', border: '1px solid rgba(255,255,255,0.16)', borderRadius: 980, padding: '8px 14px', fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' };
+
+    return ReactDOM.createPortal(
+      <div role="dialog" aria-modal="true" aria-label="Edit COA blur" style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.86)', display: 'flex', flexDirection: 'column' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '12px 16px', background: '#111113', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
+          <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+            <div style={{ fontSize: 15, fontWeight: 600 }}>Blur areas · {product}{m.label ? ' · ' + m.label : ''}</div>
+            <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.55)' }}>
+              Showing the original with blur areas on top. Drag on the page to add one{drawMode ? '' : ' (on a phone, turn on Draw first)'}; tap × to remove one.
+            </div>
+          </div>
+          <button type="button" style={{ ...btn, ...(drawMode ? { background: BLUE, borderColor: BLUE } : {}) }} onClick={() => setDrawMode(d => !d)} aria-pressed={drawMode}>✎ Draw</button>
+          <button type="button" style={btn} onClick={() => setBoxes(bs => bs.filter(b => !b.auto))} title="Remove every automatic area, keep yours">Clear automatic</button>
+          <button type="button" style={btn} onClick={onClose}>Cancel</button>
+          <button type="button" className="btn-blue" disabled={saving || !pages} onClick={save} style={{ padding: '8px 18px', fontSize: 13, opacity: saving ? 0.6 : 1 }}>
+            {saving ? 'Saving…' : `Save & publish (${boxes.length})`}
+          </button>
+        </div>
+        {err && <div role="alert" style={{ padding: '8px 16px', background: 'rgba(255,105,97,0.14)', color: '#ff8a80', fontSize: 13 }}>{err}</div>}
+        <div style={{ flex: 1, overflow: 'auto', padding: 16 }}>
+          {!pages && !err && <div style={{ color: 'rgba(255,255,255,0.6)', padding: 20 }}>Loading pages…</div>}
+          {pages && pages.map((pg, i) => (
+            <div key={i} style={{ maxWidth: 900, margin: '0 auto 18px' }}>
+              {pages.length > 1 && <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', marginBottom: 6 }}>Page {i + 1} of {pages.length}</div>}
+              <div onPointerDown={down(i)} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+                style={{ position: 'relative', background: '#fff', lineHeight: 0, userSelect: 'none', cursor: 'crosshair', touchAction: drawMode ? 'none' : 'pan-y' }}>
+                <img src={'data:image/png;base64,' + pg.png} alt={'Page ' + (i + 1) + ' of the original COA'} draggable={false} style={{ width: '100%', height: 'auto', display: 'block' }} />
+                {boxes.map((b, bi) => b.page === i && (
+                  <div key={bi} data-box style={{ ...frost, left: (b.x * 100) + '%', top: (b.y * 100) + '%', width: (b.w * 100) + '%', height: (b.h * 100) + '%',
+                    borderStyle: b.auto ? 'solid' : 'dashed' }}>
+                    <button type="button" aria-label="Remove this blur area" onClick={() => setBoxes(bs => bs.filter((_, k) => k !== bi))}
+                      style={{ position: 'absolute', top: -11, right: -11, width: 22, height: 22, borderRadius: '50%', border: 0, background: '#ff453a', color: '#fff', fontSize: 14, lineHeight: '22px', cursor: 'pointer', padding: 0 }}>×</button>
+                  </div>
+                ))}
+                {draft && draft.page === i && <div style={{ ...frost, left: (draft.x * 100) + '%', top: (draft.y * 100) + '%', width: (draft.w * 100) + '%', height: (draft.h * 100) + '%', borderStyle: 'dashed' }} />}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>,
+      document.body
+    );
+  };
+
   // ── One uploaded file ────────────────────────────────────────────────────
   const MediaItem = ({ m, kind, onChanged, setMsg, product }) => {
     const [busy, setBusy] = React.useState(false);
+    const [editing, setEditing] = React.useState(false);
+    const coaLive = kind !== 'coa' || (m.blur && m.blur.status === 'done');
+    const viewOriginal = async () => {
+      const w = window.open('', '_blank');
+      try {
+        const r = await fetch('/api/admin/coa/' + m.id + '/original', { headers: { Authorization: 'Bearer ' + tok() } });
+        if (!r.ok) throw new Error('Could not load the original (' + r.status + ')');
+        const url = URL.createObjectURL(await r.blob());
+        if (w) w.location = url; else window.location = url;
+      } catch (e) { if (w) w.close(); setMsg(e.message); }
+    };
     const [label, setLabel] = React.useState(m.label || '');
     const fileRef = React.useRef(null);
     const pdf = /pdf/i.test(m.mime);
@@ -96,9 +233,10 @@
     return (
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', padding: 8, borderRadius: 12, background: 'rgba(255,255,255,0.03)',
         border: '1px solid rgba(255,255,255,0.07)', opacity: busy ? 0.55 : 1, minWidth: 0 }}>
-        <a href={m.url} target="_blank" rel="noopener noreferrer" title="Open"
+        <a href={coaLive ? m.url : undefined} target="_blank" rel="noopener noreferrer" title={coaLive ? 'Open (as clients see it)' : 'Not public yet'}
           style={{ flex: 'none', width: 54, height: 54, borderRadius: 8, overflow: 'hidden', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' }}>
-          {pdf ? <span style={{ fontSize: 12, fontWeight: 800, color: '#c0392b' }}>PDF</span>
+          {!coaLive ? <span style={{ fontSize: 11, fontWeight: 700, color: '#888' }}>Hidden</span>
+           : pdf ? <span style={{ fontSize: 12, fontWeight: 800, color: '#c0392b' }}>PDF</span>
                : <img src={m.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
         </a>
         <div style={{ flex: 1, minWidth: 0, display: 'grid', gap: 5 }}>
@@ -112,7 +250,7 @@
               ? pill(kind === 'photo' ? 'Replaces built-in photo' : 'Replaces generated card', '#30d158')
               : pill('Added to gallery', BLUE)}</div>
           )}
-          <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.filename}</div>
+          <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.original_filename || m.filename}</div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
           {kind !== 'coa' && (m.mode === 'replace'
@@ -124,7 +262,15 @@
           <input ref={fileRef} type="file" style={{ display: 'none' }} accept={kind === 'coa' ? 'application/pdf,image/png,image/jpeg,image/webp' : 'image/png,image/jpeg,image/webp'}
             onChange={e => { const f = e.target.files[0]; e.target.value = ''; if (f) swapFile(f); }} />
         </div>
+        {kind === 'coa' && (
+          <BlurStatus m={m} busy={busy} onEdit={() => setEditing(true)} onOriginal={viewOriginal}
+            onAuto={() => run(() => api('POST', '/api/admin/coa/' + m.id + '/blur/auto'), 'Automatic blur redone')} />
+        )}
         {kind === 'coa' && m.code && <CoaQr m={m} setMsg={setMsg} />}
+        {editing && (
+          <BlurEditor m={m} product={product} onClose={() => setEditing(false)}
+            onSaved={async (t) => { setEditing(false); setMsg('✓ ' + t); await onChanged(); }} />
+        )}
       </div>
     );
   };
@@ -170,7 +316,7 @@
     const T = {
       photo: { title: 'Product card', sub: 'The picture on the store card and product page.', accept: 'image/png,image/jpeg,image/webp', hint: 'PNG, JPG or WebP · up to 15 MB' },
       info:  { title: 'Info card', sub: 'The card in the product page gallery (next to the photo).', accept: 'image/png,image/jpeg,image/webp', hint: 'PNG, JPG or WebP · up to 15 MB' },
-      coa:   { title: 'Certificates of analysis', sub: 'Shown on the product page and in the public COA library. Each gets its own QR code. Add one per lot or strength.', accept: 'application/pdf,image/png,image/jpeg,image/webp', hint: 'PDF, PNG, JPG or WebP · up to 15 MB' },
+      coa:   { title: 'Certificates of analysis', sub: 'Client details, lab verify links and QR codes are blurred automatically before a COA goes public. Each gets its own QR code. Add one per lot or strength.', accept: 'application/pdf,image/png,image/jpeg,image/webp', hint: 'PDF, PNG, JPG or WebP · up to 15 MB' },
     }[kind];
 
     // What clients see right now
