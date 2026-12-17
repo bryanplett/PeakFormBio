@@ -82,11 +82,11 @@
     let tone = BLUE, text = 'Blurring…', note = 'Hidden from the site until the blur is done.';
     if (b.status === 'done' && (b.auto > 0 || b.manual)) {
       tone = '#30d158';
-      text = b.manual ? 'Blurred · edited by you' : `Blurred · ${b.auto} area${b.auto === 1 ? '' : 's'} found`;
+      text = b.manual ? 'Blurred · edited by you' : 'Client name blurred';
       note = 'Live. Check it once: open Edit blur and look for anything that was missed.';
     } else if (b.status === 'done') {
-      tone = '#ff9f0a'; text = 'Nothing found to blur';
-      note = 'Live, but nothing was detected. Open Edit blur and mark the client name and verify details by hand.';
+      tone = '#ff9f0a'; text = 'Client name not found';
+      note = 'Live, but no client name was detected. Open Edit blur and mark it by hand.';
     } else if (b.status === 'failed') {
       tone = '#ff6961'; text = 'Blur failed · hidden';
       note = /password/i.test(b.note || '')
@@ -99,7 +99,7 @@
         <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.5)', lineHeight: 1.4 }}>{note}</div>
         <div style={{ display: 'flex', gap: '4px 14px', flexWrap: 'wrap' }}>
           <button type="button" style={link} disabled={busy} onClick={onEdit}>Edit blur</button>
-          <button type="button" style={link} disabled={busy} onClick={onAuto}>Redo automatic blur</button>
+          <button type="button" style={link} disabled={busy} onClick={onAuto} title="Finds the client name again; areas you drew are kept">Redo automatic blur</button>
           <button type="button" style={link} disabled={busy} onClick={onOriginal}>View original</button>
         </div>
       </div>
@@ -316,7 +316,7 @@
     const T = {
       photo: { title: 'Product card', sub: 'The picture on the store card and product page.', accept: 'image/png,image/jpeg,image/webp', hint: 'PNG, JPG or WebP · up to 15 MB' },
       info:  { title: 'Info card', sub: 'The card in the product page gallery (next to the photo).', accept: 'image/png,image/jpeg,image/webp', hint: 'PNG, JPG or WebP · up to 15 MB' },
-      coa:   { title: 'Certificates of analysis', sub: 'Client details, lab verify links and QR codes are blurred automatically before a COA goes public. Each gets its own QR code. Add one per lot or strength.', accept: 'application/pdf,image/png,image/jpeg,image/webp', hint: 'PDF, PNG, JPG or WebP · up to 15 MB' },
+      coa:   { title: 'Certificates of analysis', sub: 'The client name is blurred automatically before a COA goes public; mark anything else with Edit blur. Each gets its own QR code. Add one per lot or strength.', accept: 'application/pdf,image/png,image/jpeg,image/webp', hint: 'PDF, PNG, JPG or WebP · up to 15 MB' },
     }[kind];
 
     // What clients see right now

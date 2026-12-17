@@ -1,12 +1,9 @@
-// coa-redact.js — blurs client details and lab verification info on COAs.
+// coa-redact.js — blurs the client name on COAs.
 //
-// What gets blurred automatically:
-//   • the value next to labels like Client, Customer, Sponsor, Submitted by,
-//     Manufacturer, Supplier, Company, Contact, Address (and its following
-//     lines), Email, Phone, Website
-//   • lab verification details: Task #, Verification key/code, Report number,
-//     Order number, Unique key, and any URL, web address, email or phone number
-//   • every QR code on the page (on COAs these link to the lab's verify page)
+// What gets blurred automatically: the client name only, i.e. the value next
+// to a label like Client, Customer, Sponsor, Submitted by, Requested by,
+// Ordered by, Prepared for or Issued to. Nothing else on the COA is touched;
+// anything more can be marked by hand in Admin → Product Media → Edit blur.
 //
 // How: each page is turned into an image (PDF pages are rendered, scans and
 // photos are read with OCR), the areas are found, and each area is replaced by
@@ -15,13 +12,13 @@
 // recovered. The original upload is kept separately and only admins can see it.
 //
 // Exports:
-//   redactCoa(buffer, mime, { boxes })  → { data, mime, ext, boxes, autoCount, pages }
-//        boxes omitted → find areas automatically; given → use exactly those
+//   redactCoa(buffer, mime, { boxes, keep })  → { data, mime, ext, boxes, autoCount, pages }
+//        boxes omitted → find the client name automatically (plus any hand-drawn
+//        areas in `keep`); boxes given → use exactly those
 //   renderPages(buffer, mime, maxWidth) → [{ width, height, png }]  (for the admin editor)
 // Boxes are { page, x, y, w, h, kind } with x/y/w/h as fractions of the page.
 
 import sharp from 'sharp';
-import jsQR from 'jsqr';
 import { PDFDocument } from 'pdf-lib';
 import { createRequire } from 'module';
 import path from 'path';
@@ -103,7 +100,7 @@ async function ocrWords(png) {
 
 // ── Find what to blur ─────────────────────────────────────────────────────
 const LABEL = new RegExp('^(' + [
-  'client', 'clients', 'customer', 'customers', 'sponsor', 'submitted\\s*by', 'submitter', 'submitting\\s*(party|company)',
+  'client', 'clients', 'client\\s*name', 'customer', 'customers', 'customer\\s*name', 'sponsor', 'submitted\\s*by', 'submitter', 'submitting\\s*(party|company)',
   'requested\\s*by', 'requester', 'requestor', 'ordered\\s*by', 'prepared\\s*for', 'issued\\s*to', 'report\\s*to',
   'company', 'company\\s*name', 'organi[sz]ation', 'manufacturer', 'manufactured\\s*by', 'mfr', 'mfg', 'producer', 'produced\\s*by',
   'supplier', 'supplied\\s*by', 'vendor', 'source', 'distributor', 'brand', 'contact', 'contact\\s*person', 'contact\\s*name',
@@ -113,11 +110,12 @@ const LABEL = new RegExp('^(' + [
   'verification', 'verification\\s*(key|code|id|no|number|#|link|url)', 'verify(\\s*(key|code|at|online|here))?', 'validation\\s*(key|code)',
   'unique\\s*(key|code|id)', 'access\\s*(key|code)', 'security\\s*code', 'key', 'secret',
   'report\\s*(#|no|number|id)', 'certificate\\s*(#|no|number|id)', 'coa\\s*(#|no|number|id)', 'ref(erence)?\\s*(#|no|number)?',
-].sort((a, b) => b.length - a.length).join('|') + ')(?![a-z])\\s*[:#.]?', 'i');   // longest first: "verification key" before "verification"
+].sort((a, b) => b.length - a.length).join('|') + ')(?![a-z])\\s*[:#.]?', 'i');   // longest first: "client id" before "client"
 
-const URL_RE = /\b((https?:\/\/|www\.)\S+|[a-z0-9][a-z0-9-]{1,62}(\.[a-z0-9-]{2,63})*\.(com|net|org|io|co|cn|us|uk|de|eu|info|biz|lab|labs|bio|science|tech|app|ai|xyz|online|site|shop|store|me|hk|tw|in|ca|au|nl|fr|es|it|ch|se|pl|ru|jp|kr|example)(\/\S*)?)\b/i;
-const EMAIL_RE = /[^\s@]+@[^\s@]+\.[^\s@]+/;
-const PHONE_RE = /(\+?\d{1,3}[\s.-]?)?(\(?\d{2,4}\)?[\s.-]){1,4}\d{3,5}/g;
+// Of all the labels above (listed so that e.g. "Client ID" isn't read as
+// "Client"), only these mark the client name, which is what gets blurred.
+const CLIENT_NAME = /^(client|clients|client\s*name|customer|customers|customer\s*name|sponsor|submitted\s*by|submitter|submitting\s*(party|company)|requested\s*by|requester|requestor|ordered\s*by|prepared\s*for|issued\s*to|report\s*to|bill\s*to|sold\s*to)$/i;
+
 
 const area = (ws) => ({ x0: Math.min(...ws.map(w => w.x0)), y0: Math.min(...ws.map(w => w.y0)), x1: Math.max(...ws.map(w => w.x1)), y1: Math.max(...ws.map(w => w.y1)) });
 
@@ -152,84 +150,35 @@ function cells(row) {
   return out;
 }
 
-// Words in `ws` that a regex matches when the words are read as one string.
-function regexWords(ws, re) {
-  const hits = new Set();
-  let s = '', idx = [];
-  ws.forEach((w, i) => { const start = s.length; s += (i ? ' ' : '') + w.text; idx.push([start + (i ? 1 : 0), s.length, w]); });
-  const g = new RegExp(re.source, re.flags.includes('g') ? re.flags : re.flags + 'g');
-  let m;
-  while ((m = g.exec(s))) {
-    if (!m[0]) { g.lastIndex++; continue; }
-    const a = m.index, b = m.index + m[0].length;
-    if (re === PHONE_RE) {
-      const digits = m[0].replace(/\D/g, '');
-      if (digits.length < 9 || /^\d{4}[-./]\d{1,2}[-./]\d{1,2}$/.test(m[0].trim())) continue;
-    }
-    idx.forEach(([x, y, w]) => { if (x < b && y > a) hits.add(w); });
-  }
-  return [...hits];
-}
 
-function findTextAreas(words, width) {
+function findTextAreas(words) {
   const found = [];
   const rows = groupRows(words);
-  let carry = null;                 // { x, until, left } — continuation lines of an address etc.
+  let nextRow = null;               // "Client:" alone at the end of a row → the name is on the next row
   rows.forEach((row) => {
     const rowH = row.y1 - row.y0;
+    if (nextRow && row.y0 <= nextRow.until) {
+      const ws = row.words.filter(w => w.x0 >= nextRow.x);
+      if (ws.length && !LABEL.test(ws.map(w => w.text).join(' '))) found.push({ ...area(ws), kind: 'client' });
+    }
+    nextRow = null;
     const cs = cells(row);
-    let hit = false;
     for (let ci = 0; ci < cs.length; ci++) {
       const text = cs[ci].map(w => w.text).join(' ');
       const m = text.match(LABEL);
       if (!m) continue;
+      const isName = CLIENT_NAME.test(m[1].replace(/\s+/g, ' ').trim());
       // Label words = the words the label match covers.
       let n = 0, len = 0;
       while (n < cs[ci].length && len < m[0].trim().length) { len += (n ? 1 : 0) + cs[ci][n].text.length; n++; }
       const sameCell = cs[ci].slice(n);
-      let value = sameCell.length ? sameCell : (cs[ci + 1] || []);
-      // A label standing alone at the end of a row: the value is on the next row.
-      if (!value.length) { carry = { x: cs[ci][0].x0 - 4, until: row.y1 + 2.2 * rowH, left: 2, any: true }; hit = true; continue; }
-      found.push({ ...area(value), kind: 'client' });
-      carry = { x: value[0].x0 - Math.max(6, rowH * 0.6), labelX: cs[ci][0].x0, until: row.y1 + 1.8 * rowH, left: 3 };
-      hit = true;
-      ci++;                          // the next cell was the value
+      const value = sameCell.length ? sameCell : (cs[ci + 1] || []);
+      if (!sameCell.length && value.length) ci++;      // the next cell was this label's value
+      if (!isName) continue;
+      if (value.length) found.push({ ...area(value), kind: 'client' });
+      else nextRow = { x: cs[ci][0].x0 - 4, until: row.y1 + 2.2 * rowH };
     }
-    if (!hit && carry && row.y0 <= carry.until && carry.left > 0) {
-      // Continuation: text starting under the value column, nothing in the label column.
-      const ws = carry.any ? row.words : row.words.filter(w => w.x0 >= carry.x);
-      const inLabelCol = carry.labelX != null && row.words.some(w => w.x0 < carry.x && w.x1 > carry.labelX - 4);
-      if (ws.length && !inLabelCol && !LABEL.test(row.words.map(w => w.text).join(' '))) {
-        found.push({ ...area(ws), kind: 'client' });
-        carry = { ...carry, until: row.y1 + 1.8 * rowH, left: carry.left - 1, any: false, x: carry.any ? ws[0].x0 - 6 : carry.x };
-        return;
-      }
-      carry = null;
-    } else if (!hit) carry = null;
-    // Anywhere on the page: web addresses, emails, phone numbers.
-    [URL_RE, EMAIL_RE, PHONE_RE].forEach(re => regexWords(row.words, re).forEach(w => found.push({ ...w, kind: 'link' })));
   });
-  return found;
-}
-
-// Every QR code on the page (jsQR finds one at a time; hide each and look again).
-async function findQrCodes(png) {
-  const { data, info } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  const px = new Uint8ClampedArray(data.buffer, data.byteOffset, data.length);
-  const found = [];
-  for (let i = 0; i < 8; i++) {
-    const r = jsQR(px, info.width, info.height, { inversionAttempts: 'attemptBoth' });
-    if (!r) break;
-    const L = r.location;
-    const xs = [L.topLeftCorner.x, L.topRightCorner.x, L.bottomLeftCorner.x, L.bottomRightCorner.x];
-    const ys = [L.topLeftCorner.y, L.topRightCorner.y, L.bottomLeftCorner.y, L.bottomRightCorner.y];
-    const b = { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
-    const pad = 0.12 * (b.x1 - b.x0);
-    const box = { x0: b.x0 - pad, y0: b.y0 - pad, x1: b.x1 + pad, y1: b.y1 + pad, kind: 'qr' };
-    found.push(box);
-    for (let y = Math.max(0, box.y0 | 0); y < Math.min(info.height, box.y1); y++)
-      for (let x = Math.max(0, box.x0 | 0); x < Math.min(info.width, box.x1); x++) { const k = (y * info.width + x) * 4; px[k] = px[k + 1] = px[k + 2] = 255; }
-  }
   return found;
 }
 
@@ -264,7 +213,7 @@ export function redactCoa(buffer, mime, opts = {}) {
     const pages = await loadPages(buffer, mime);
     let boxes = Array.isArray(opts.boxes) ? opts.boxes : null;
     if (!boxes) {
-      boxes = [];
+      boxes = (opts.keep || []).filter(b => !b.auto);   // areas drawn by hand survive an automatic redo
       for (let i = 0; i < pages.length; i++) {
         const p = pages[i];
         // Always OCR too: many COAs are scans, or put the client table in an image.
@@ -275,9 +224,7 @@ export function redactCoa(buffer, mime, opts = {}) {
           return ix > 0 && iy > 0 && ix * iy > 0.4 * (a.x1 - a.x0) * (a.y1 - a.y0);
         };
         const words = p.words.concat(ocr.filter(o => !p.words.some(w => overlaps(o, w))));
-        const textAreas = findTextAreas(words, p.width);
-        const qr = await findQrCodes(p.png);
-        [...textAreas, ...qr].forEach(b => boxes.push(toFrac(b, p.width, p.height, i)));
+        findTextAreas(words).forEach(b => boxes.push(toFrac(b, p.width, p.height, i)));
       }
     }
     const outPages = [];

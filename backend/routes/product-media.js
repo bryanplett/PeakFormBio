@@ -24,15 +24,17 @@
 //   GET    /api/public/coa/:code/qr.svg|qr.png    QR code that opens /coa/:code (?color=white for dark backgrounds)
 // The pages themselves (/coa and /coa/:code) are served by server.js → coa.html.
 //
-// COA blurring (lib/coa-redact.js). Client details, lab verification info and
-// QR codes are blurred on every COA. The upload is kept in `original` (admins
+// COA blurring (lib/coa-redact.js). The client name is blurred on every COA
+// (more can be marked by hand). The upload is kept in `original` (admins
 // only); `data` holds the blurred copy, which is the only one ever served.
 // A COA is public only once redact_status = 'done' (pending/failed are hidden).
 //   GET    /api/admin/product-media                every file incl. hidden COAs + blur status
 //   GET    /api/admin/coa/:id/pages                original pages (PNG) + blur boxes, for the editor
 //   GET    /api/admin/coa/:id/original             the unblurred upload
 //   PUT    /api/admin/coa/:id/blur                 { boxes } → re-blur with exactly these areas
-//   POST   /api/admin/coa/:id/blur/auto            re-run automatic detection
+//   POST   /api/admin/coa/:id/blur/auto            re-run automatic detection (keeps hand-drawn areas)
+// redact_version records which detection rules made a blur; COAs blurred by
+// older rules are redone in the background (they stay public meanwhile).
 // Set PUBLIC_SITE_URL (e.g. https://www.peakformbio.com) to fix the domain the
 // QR codes point at; otherwise the domain of the request is used.
 import { Router } from 'express';
@@ -82,7 +84,8 @@ export async function ensureProductMediaTable() {
   await pool.query('CREATE INDEX IF NOT EXISTS product_media_key_idx ON product_media (product_key, kind)');
   await pool.query('ALTER TABLE product_media ADD COLUMN IF NOT EXISTS code text');
   for (const col of ['original bytea', 'original_mime text', 'original_filename text', 'redact_status text',
-                     'redact_boxes jsonb', 'redact_auto integer', 'redact_manual boolean', 'redact_note text', 'redacted_at timestamptz']) {
+                     'redact_boxes jsonb', 'redact_auto integer', 'redact_manual boolean', 'redact_note text', 'redacted_at timestamptz',
+                     'redact_version integer']) {
     await pool.query(`ALTER TABLE product_media ADD COLUMN IF NOT EXISTS ${col}`);
   }
   // COAs uploaded before blurring existed: keep the upload as the private
@@ -107,18 +110,24 @@ export async function ensureProductMediaTable() {
 // ── Blurring ───────────────────────────────────────────────────────────────
 // Public file name: neutral, because uploads are often named after the
 // supplier or the lab task (e.g. "GoldenPeptide_Task48213.pdf").
+// v1 blurred client details, verification info and QR codes; v2 = client name only.
+const REDACT_VERSION = 2;
+
 async function blurOne(id, boxes) {
-  const { rows } = await pool.query('SELECT original, original_mime, code FROM product_media WHERE id = $1', [id]);
+  const { rows } = await pool.query('SELECT original, original_mime, code, redact_boxes FROM product_media WHERE id = $1', [id]);
   const r = rows[0];
   if (!r || !r.original) throw new Error('Original file not found.');
   try {
-    const out = await redactCoa(r.original, r.original_mime, boxes ? { boxes } : {});
+    const keep = Array.isArray(r.redact_boxes) ? r.redact_boxes : [];
+    const out = await redactCoa(r.original, r.original_mime, boxes ? { boxes } : { keep });
+    const manual = out.boxes.some(b => !b.auto);
     await pool.query(
       `UPDATE product_media SET data = $2, mime = $3, filename = $4, size = $5, redact_boxes = $6,
-              redact_auto = $7, redact_manual = $8, redact_status = 'done', redact_note = NULL, redacted_at = now()
+              redact_auto = $7, redact_manual = $8, redact_status = 'done', redact_note = NULL, redacted_at = now(),
+              redact_version = $9
         WHERE id = $1`,
       [id, out.data, out.mime, `COA-${r.code || 'file'}.${out.ext}`, out.data.length, JSON.stringify(out.boxes),
-       out.autoCount, !!boxes]);
+       out.autoCount, manual, REDACT_VERSION]);
   } catch (e) {
     await pool.query("UPDATE product_media SET redact_status = 'failed', redact_note = $2 WHERE id = $1", [id, String(e.message || e).slice(0, 300)]);
     throw e;
@@ -131,8 +140,12 @@ export async function processPendingCoas() {
   draining = true;
   try {
     for (;;) {
+      // Waiting COAs first, then ones blurred by older rules (still public meanwhile).
       const { rows } = await pool.query(
-        "SELECT id FROM product_media WHERE kind = 'coa' AND redact_status = 'pending' ORDER BY uploaded_at LIMIT 1");
+        `SELECT id FROM product_media
+          WHERE kind = 'coa' AND original IS NOT NULL
+            AND (redact_status = 'pending' OR (redact_status = 'done' AND COALESCE(redact_version, 1) < $1))
+          ORDER BY (redact_status = 'pending') DESC, uploaded_at LIMIT 1`, [REDACT_VERSION]);
       if (!rows[0]) break;
       try { await blurOne(rows[0].id); console.log('COA blur: done', rows[0].id); }
       catch (e) { console.error('COA blur: failed', rows[0].id, e.message); }
