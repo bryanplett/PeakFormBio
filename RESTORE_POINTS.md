@@ -6,6 +6,7 @@ Newest first. To roll back, ask Claude: "revert live to restore point <commit>".
 
 | Date pushed live | Commit | What it is |
 |---|---|---|
+| 2026-12-17 | `187f416` | COA library: public /coa page, one page per COA at /coa/<code>, QR code per COA in admin Product Media, printable QR label sheets. Revert to `60a2153` to undo. |
 | 2026-12-14 (later) | `d5781c7` | Fix black screen after login in the Client Portal (hook placed after an early return in the checkout-fixes release). |
 | 2026-12-14 | `ec04f2b` | Checkout fixes: Review-order bar hides over checkout, payment screen opens at the top, auto-return to store after "Payment completed", Purchase History grouped by order number. Revert to `348dc39` to undo. |
 | 2026-12-13 (later) | `e0eb46d` | Product Media uploads (product cards, info cards, COAs) in desktop + mobile admin; restored readable mobile tile labels and expired-login redirect. |
