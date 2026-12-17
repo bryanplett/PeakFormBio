@@ -6,6 +6,7 @@ Newest first. To roll back, ask Claude: "revert live to restore point <commit>".
 
 | Date pushed live | Commit | What it is |
 |---|---|---|
+| 2026-12-17 (blur) | `1adb932` | COAs auto-blurred (client details, lab verify info, QR codes); originals admin-only; Edit blur editor in Product Media. Revert to `49a421e` to undo (COAs would then serve their original unblurred files again). |
 | 2026-12-17 (later) | `cd31088` | White COA QR codes (White QR / White SVG downloads in Product Media) for dark labels. Revert to `f206912` to undo. |
 | 2026-12-17 | `187f416` | COA library: public /coa page, one page per COA at /coa/<code>, QR code per COA in admin Product Media, printable QR label sheets. Revert to `60a2153` to undo. |
 | 2026-12-14 (later) | `d5781c7` | Fix black screen after login in the Client Portal (hook placed after an early return in the checkout-fixes release). |
