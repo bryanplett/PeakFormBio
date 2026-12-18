@@ -235,6 +235,7 @@
                     }}>Price reduced</span>
                   )}
                   {sel.label && <span style={{ fontSize: 15, color: 'rgba(255,255,255,0.5)' }}>/ {sel.label}{sel.sub ? ` · ${sel.sub}` : ''}</span>}
+                  {sel.planNote && <span style={{ flexBasis: '100%', fontSize: 13.5, color: 'rgba(255,255,255,0.6)', lineHeight: 1.45 }}>{sel.planNote}</span>}
                 </div>
               )}
 

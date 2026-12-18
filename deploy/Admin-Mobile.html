@@ -436,6 +436,7 @@ select.field-input option { background: #1a1a1c; color: var(--ink); }
 
   const STATUS_COLORS = {
     pending:   { bg: 'rgba(255,159,10,0.16)', fg: '#ff9f0a' },
+    scheduled: { bg: 'rgba(41,151,255,0.10)', fg: '#64d2ff' },
     'Sent Kaia':    { bg: 'rgba(100,210,255,0.16)', fg: '#64d2ff' },
     'Sent Victor':  { bg: 'rgba(100,210,255,0.16)', fg: '#64d2ff' },
     'Sent Melissa': { bg: 'rgba(100,210,255,0.16)', fg: '#64d2ff' },
@@ -451,7 +452,7 @@ select.field-input option { background: #1a1a1c; color: var(--ink); }
     unpaid:    { bg: 'rgba(255,159,10,0.16)', fg: '#ff9f0a' },
   };
 
-  const FULFILLMENT_OPTIONS = ['pending', 'Sent Kaia', 'Sent Victor', 'Sent Melissa', 'Sent Christi', 'Sent Bryan', 'shipped', 'delivered', 'completed', 'cancelled'];
+  const FULFILLMENT_OPTIONS = ['scheduled', 'pending', 'Sent Kaia', 'Sent Victor', 'Sent Melissa', 'Sent Christi', 'Sent Bryan', 'shipped', 'delivered', 'completed', 'cancelled'];
   const PAYMENT_OPTIONS     = ['unpaid', 'reported', 'invoiced', 'paid'];
 
   function readStatuses(o) {

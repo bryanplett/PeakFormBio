@@ -18,8 +18,9 @@
 <script src="peptide-specs.js?v=5"></script>
 <script src="product-media.js?v=2"></script>
 <script type="text/babel" src="spec-card.jsx?v=3"></script>
-<script type="text/babel" src="product-page.jsx?v=6"></script>
+<script type="text/babel" src="product-page.jsx?v=7"></script>
 <script src="accessory-kits.js?v=2"></script>
+<script src="glp-plan.js?v=1"></script>
 <script type="text/babel" src="weighin.jsx"></script>
 <script type="text/babel" src="onboarding-quiz.jsx"></script>
 <script type="text/babel" src="age-verification.jsx"></script>
@@ -27,7 +28,7 @@
 <script src="recon-presets.js"></script>
 <script type="text/babel" src="recon-calculator.jsx"></script>
 <script type="text/babel" src="payment-instructions.jsx?v=2"></script>
-<script type="text/babel" src="recent-order.jsx?v=1"></script>
+<script type="text/babel" src="recent-order.jsx?v=2"></script>
 <script type="text/babel" src="hormone-portal.jsx?v=1"></script>
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -334,6 +335,7 @@ const statusColors = {
   'In Transit': { bg: 'rgba(255,159,10,0.13)', color: '#b86b00' },
   'Processing': { bg: 'rgba(0,102,204,0.10)', color: '#0055b3' },
   'Awaiting payment': { bg: 'rgba(255,159,10,0.14)', color: '#b86b00' },
+  'Scheduled (prepaid plan)': { bg: 'rgba(41,151,255,0.14)', color: '#2997ff' },
   'Payment review':   { bg: 'rgba(0,102,204,0.10)', color: '#0055b3' },
   'Invoice sent':     { bg: 'rgba(0,102,204,0.10)', color: '#0055b3' },
   'Cancelled':        { bg: 'rgba(255,69,58,0.12)', color: '#c0392b' },
@@ -734,6 +736,43 @@ const WasPrice = ({ label, fontSize = 12, pill = true, gap = 6 }) => {
         }}>Reduced</span>
       )}
     </span>
+  );
+};
+
+// GLP plan picker under a reduced GLP cart line: 3-Month Plan (reduced
+// price, prepaid, one vial ships each month) or month to month (full price).
+const GlpPlanPicker = ({ glp, isPlan, qty, onChange }) => {
+  const PLAN = window.PFB_GLP_PLAN || { months: 3, shipPerMonth: 8 };
+  const opt = (active) => ({
+    flex: '1 1 0', minWidth: 0, textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit',
+    padding: '10px 12px', borderRadius: 10, color: '#f5f5f7',
+    background: active ? 'rgba(41,151,255,0.14)' : 'rgba(255,255,255,0.03)',
+    border: '1px solid ' + (active ? 'rgba(41,151,255,0.6)' : 'rgba(255,255,255,0.1)'),
+  });
+  const dates = [];
+  for (let n = 2; n <= PLAN.months; n++) {
+    dates.push(window.pfbGlpShipDate(n).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+  }
+  return (
+    <div style={{ padding: '0 12px 12px' }}>
+      <div role="radiogroup" aria-label="How would you like to buy this?" style={{ display: 'flex', gap: 8 }}>
+        <button type="button" role="radio" aria-checked={isPlan} onClick={() => onChange('plan')} style={opt(isPlan)}>
+          <div style={{ fontSize: 13, fontWeight: 600 }}>{PLAN.months}-Month Plan</div>
+          <div style={{ fontSize: 12, color: '#7be39a', fontWeight: 600, marginTop: 2 }}>${glp.sale}/mo</div>
+          <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.5)', marginTop: 2 }}>Prepay ${glp.sale * PLAN.months}{qty > 1 ? ' each' : ''}</div>
+        </button>
+        <button type="button" role="radio" aria-checked={!isPlan} onClick={() => onChange('monthly')} style={opt(!isPlan)}>
+          <div style={{ fontSize: 13, fontWeight: 600 }}>Month to month</div>
+          <div style={{ fontSize: 12, color: '#f5f5f7', fontWeight: 600, marginTop: 2 }}>${glp.was}/mo</div>
+          <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.5)', marginTop: 2 }}>Full price</div>
+        </button>
+      </div>
+      <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.55)', lineHeight: 1.5, marginTop: 8 }}>
+        {isPlan
+          ? <>Paid today for {PLAN.months} months. One month's supply ships now and the rest ship one month at a time (about {dates.join(' and ')}), each with its accessory kit. Shipping is ${PLAN.shipPerMonth} per month.</>
+          : <>Save ${(glp.was - glp.sale) * PLAN.months} with the {PLAN.months}-Month Plan.</>}
+      </p>
+    </div>
   );
 };
 
@@ -1399,6 +1438,12 @@ const PortalCatalog = ({ productOptions, selectedLabels = [], onSelect, inventor
               ? '$' + window.getWasPriceFor(v.parsed.fullLabel).toLocaleString() : '',
             inCart: selectedLabels.includes(v.parsed.fullLabel),
             outOfStock: portalOutOfStock(v.parsed, inventoryMap),
+            // Reduced GLPs: the reduced price is the 3-Month Plan price.
+            planNote: (() => {
+              const g = window.pfbGlpSaleInfo && window.pfbGlpSaleInfo(v.parsed.fullLabel);
+              const P = window.PFB_GLP_PLAN;
+              return g && P ? `Per month on the ${P.name} (${P.months} months prepaid, one month ships at a time). Month to month: $${g.was.toLocaleString()}.` : '';
+            })(),
           };
         });
         const related = foundCat.items.filter(it => it !== found).map(it => {
@@ -1741,13 +1786,23 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
   }, [userData?.profile?.pricelist, userData?.id, plReady]);
 
 
-  const addToCart = (label) => {
+  const addToCart = (storeLabel) => {
+    // A reduced GLP only keeps its reduced price on the 3-Month Plan, so it
+    // goes into the cart on the plan; the cart line can switch it to month
+    // to month (full price). An existing line for it is topped up instead.
+    let label = storeLabel;
+    let glpSale = null;
+    if (window.pfbGlpSaleInfo && window.pfbGlpSaleInfo(storeLabel)) {
+      glpSale = storeLabel;
+      const existingGlp = cart.find(i => i.glpSale === storeLabel);
+      label = existingGlp ? existingGlp.label : window.pfbGlpPlanLabel(storeLabel);
+    }
     setCart(prev => {
       const existing = prev.find(item => item.label === label);
       if (existing) {
         return prev.map(item => item.label === label ? { ...item, qty: item.qty + 1 } : item);
       }
-      return [...prev, { label, qty: 1 }];
+      return [...prev, glpSale ? { label, qty: 1, glpSale } : { label, qty: 1 }];
     });
     showToast(label.replace(/\s*—\s*\$[\d,.]+/, '').trim() + ' added');
     // Auto-add the accessory kit (one per vial) for products that take one.
@@ -1836,7 +1891,7 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
 
   const updateQty = (label, qty) => {
     if (qty < 1) return;
-    const stockCheckKey = label.toLowerCase().replace(/\s*—\s*\$[\d,.]+/, '').trim();
+    const stockCheckKey = (window.pfbGlpBaseName ? window.pfbGlpBaseName(label) : label).toLowerCase().replace(/\s*—\s*\$[\d,.]+/, '').trim();
     const stock = inventoryMap.hasOwnProperty(stockCheckKey) ? inventoryMap[stockCheckKey] : null;
     if (stock !== null && qty > stock) qty = Math.max(1, stock);
     const prevQty = (cart.find(i => i.label === label) || {}).qty || 0;
@@ -1866,7 +1921,7 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
     kitOptedOutRef.current.delete(label);
   };
 
-  const cartLabels = cart.map(c => c.label);
+  const cartLabels = cart.map(c => c.glpSale || c.label);
 
   // Reminder modal: detect what's in the cart so we know whether to show it
   // and which quick-add buttons to expose.
@@ -1882,12 +1937,43 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
   // Find a label in productOptions that startsWith the given prefix. Lets us
   // quick-add the right BAC Water / Accessory Pack line (including price suffix).
   // Wholesale kit helpers: a kit counts as N vials for accessory packs.
-  const vialsIn = (label) => ((window.PFB_KIT_INFO || {})[label] || {}).vials || 1;
+  // A GLP 3-Month Plan line counts as one vial per month.
+  const vialsIn = (label) => {
+    const plan = window.pfbGlpPlanInfo && window.pfbGlpPlanInfo(label);
+    if (plan) return plan.months;
+    return ((window.PFB_KIT_INFO || {})[label] || {}).vials || 1;
+  };
   // Wholesale kits never auto-add accessory packs.
   const accessoryKitNumFor = (label) => {
     if (!window.getAccessoryKitFor) return null;
     if ((window.PFB_KIT_INFO || {})[label]) return null;
-    return window.getAccessoryKitFor(label);
+    const plan = window.pfbGlpPlanInfo && window.pfbGlpPlanInfo(label);
+    return window.getAccessoryKitFor(plan ? plan.monthLabel : label);
+  };
+
+  // Switch a GLP line between the 3-Month Plan and month to month. The
+  // accessory kits follow (3 for the plan, 1 for a month).
+  const setGlpMode = (item, mode) => {
+    if (!item.glpSale || !window.pfbGlpPlanLabel) return;
+    const next = mode === 'plan' ? window.pfbGlpPlanLabel(item.glpSale) : window.pfbGlpMonthlyLabel(item.glpSale);
+    if (!next || next === item.label) return;
+    const kitDelta = (vialsIn(next) - vialsIn(item.label)) * item.qty;
+    const optedOut = kitOptedOutRef.current.has(item.label);
+    setCart(prev => {
+      const merged = prev.find(i => i.label === next);
+      let out = merged
+        ? prev.filter(i => i.label !== item.label).map(i => i.label === next ? { ...i, qty: i.qty + item.qty } : i)
+        : prev.map(i => i.label === item.label ? { ...i, label: next } : i);
+      const kitLabel = !optedOut && accessoryKitNumFor(item.label) ? findKitLabel() : null;
+      if (kitLabel && kitDelta) {
+        const ex = out.find(i => i.label === kitLabel);
+        out = ex
+          ? out.map(i => i.label === kitLabel ? { ...i, qty: i.qty + kitDelta } : i).filter(i => i.qty > 0)
+          : (kitDelta > 0 ? [...out, { label: kitLabel, qty: kitDelta }] : out);
+      }
+      return out;
+    });
+    if (optedOut) { kitOptedOutRef.current.delete(item.label); kitOptedOutRef.current.add(next); }
   };
   const findOptionLabel = (prefix) => {
     const lower = prefix.toLowerCase();
@@ -1951,7 +2037,7 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
     if (!isPickup) {
       if (!trimmedAddress) errs.address = 'Shipping address is required.';
       else if (trimmedAddress.length < 8) errs.address = 'Please enter a complete shipping address.';
-      else if (shippingMethod === 'Regular Shipping ($7)' && /\b(hawaii|alaska)\b/i.test(trimmedAddress) || (shippingMethod === 'Regular Shipping ($7)' && /\b(96[78]\d{2}|99[5-9]\d{2})\b/.test(trimmedAddress)))
+      else if (/^Regular Shipping/.test(shippingMethod) && /\b(hawaii|alaska)\b/i.test(trimmedAddress) || (/^Regular Shipping/.test(shippingMethod) && /\b(96[78]\d{2}|99[5-9]\d{2})\b/.test(trimmedAddress)))
         errs.shipping = 'Orders to Hawaii or Alaska must use Priority Shipping.';
     }
     if (isLocalDelivery && !deliveryCity) errs.deliveryCity = 'Please choose your city.';
@@ -1981,7 +2067,8 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
       const freshMap = {};
       (freshInv || []).forEach(r => { freshMap[(r.product_name || '').trim().toLowerCase()] = Number(r.stock); });
       const oos = cart.find(item => {
-        const key = item.label.toLowerCase().replace(/\s*—\s*\$[\d,.]+/, '').trim();
+        // A 3-Month Plan only ships month 1 now, so it needs item.qty in stock.
+        const key = (window.pfbGlpBaseName ? window.pfbGlpBaseName(item.label) : item.label).toLowerCase().replace(/\s*—\s*\$[\d,.]+/, '').trim();
         const stock = freshMap.hasOwnProperty(key) ? freshMap[key] : null;
         return stock !== null && item.qty > stock;
       });
@@ -2043,6 +2130,16 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
       phone: phone.trim() || userData?.phone || null,
       couponCodeToStore: couponActive ? matchedCoupon.code : (couponCode.trim() || null),
       reference, amountDue,
+      // GLP 3-Month Plan: months 2+ are saved as scheduled orders.
+      planShipEach,
+      planShipMethod: [shippingMethod, isLocalDelivery && deliveryCity ? deliveryCity : '', prepLabel].filter(Boolean).join(' — '),
+      planKitLabel: findKitLabel(),
+      planKitsPerMonth: (() => {
+        const kitLine = cart.find(it => it.label === findKitLabel());
+        const wanted = cart.filter(it => isPlanLine(it.label) && !kitOptedOutRef.current.has(it.label) && accessoryKitNumFor(it.label))
+          .reduce((s, it) => s + it.qty, 0);
+        return kitLine ? Math.min(wanted, Math.floor(kitLine.qty / PLAN.months)) : 0;
+      })(),
       paymentMethodLabel: (chosenM && chosenM.label) || paymentMethod || null,
       chosenKind: chosenM && chosenM.kind,
     };
@@ -2053,6 +2150,7 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
     // is created (and no stock is touched) until payment has actually been sent.
     const finalizeOrder = async (snap) => {
       const insertedOrders = [];
+      const scheduledOrders = [];
       // Re-verify one-time-use coupons right before the order is actually
       // created — not just at checkout time. Direct-payment orders are only
       // inserted once the buyer taps "Place order" (which can happen much
@@ -2116,19 +2214,29 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
             // "Retatrutide — 10mg" at the kit's per-vial price) so stock and
             // packing lists stay accurate; the kit is noted on the order.
             const kit = (window.PFB_KIT_INFO || {})[rawItem.label];
+            // GLP 3-Month Plan: this order is month 1 (one month's vial at the
+            // plan price); months 2+ are saved below as scheduled orders.
+            const plan = window.pfbGlpPlanInfo && window.pfbGlpPlanInfo(rawItem.label);
+            const laterKits = rawItem.label === snap.planKitLabel ? snap.planKitsPerMonth * (PLAN.months - 1) : 0;
             const item = kit
               ? { label: `${kit.base} — $${kit.perVial}`, qty: rawItem.qty * kit.vials }
+              : plan ? { label: plan.monthLabel, qty: rawItem.qty }
+              : laterKits ? { label: rawItem.label, qty: rawItem.qty - laterKits }
               : rawItem;
             const kitNote = kit ? `WHOLESALE: ${rawItem.qty}× ${kit.base} ${kit.kitName}` : '';
+            const planNote = plan
+              ? `${PLAN.months}-MONTH PLAN: ${rawItem.qty}× ${plan.base}, month 1 of ${PLAN.months}. Months 2–${PLAN.months} prepaid, scheduled as ${Array.from({ length: PLAN.months - 1 }, (_, i) => `${snap.reference}-M${i + 2}`).join(', ')}`
+              : (laterKits ? `${laterKits} more kit${laterKits === 1 ? '' : 's'} ship with plan months 2–${PLAN.months}` : '');
+            if (item.qty <= 0) { insertedOrders.push({ product: item.label, skipped: true }); continue; }
             const orderDetails = {
               client_id: user.id,
-              notes: [snap.notes, kitNote].filter(Boolean).join(' | ') || null,
+              notes: [snap.notes, kitNote, planNote].filter(Boolean).join(' | ') || null,
               status: 'pending',
               payment_method:   snap.paymentMethodLabel,
               shipping_method:  snap.shippingMethodFinal || null,
               shipping_address: snap.shippingAddress,
               shipping_cost:    Number.isFinite(snap.shippingCost) ? snap.shippingCost : null,
-              tax_amount:       Number.isFinite(snap.taxAmount) ? snap.taxAmount : null,
+              tax_amount:       Number.isFinite(snap.taxAmount) ? Math.round((snap.taxAmount - planLaterTax(snap) * (PLAN.months - 1)) * 100) / 100 : null,
               phone_at_order:   snap.phone,
               coupon_code:      snap.couponCodeToStore,
               order_reference:  snap.reference,
@@ -2160,6 +2268,35 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
             if (error) throw error;
             insertedOrders.push(data);
           }
+          // GLP 3-Month Plan: one scheduled order per later month. They hold
+          // no stock until they're fulfilled in Admin.
+          const planLines = snap.cart.map(it => window.pfbGlpPlanInfo && window.pfbGlpPlanInfo(it.label) && { plan: window.pfbGlpPlanInfo(it.label), qty: it.qty }).filter(Boolean);
+          for (let n = 2; planLines.length && n <= PLAN.months; n++) {
+            const ref = `${snap.reference}-M${n}`;
+            const shipOn = window.pfbGlpShipDate(n).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+            const details = {
+              client_id: user.id,
+              notes: `${PLAN.months}-MONTH PLAN month ${n} of ${PLAN.months}: prepaid with order ${snap.reference}. Ship on or after ${shipOn}.`,
+              status: 'scheduled',
+              payment_method:   snap.paymentMethodLabel,
+              shipping_method:  `${snap.planShipMethod} — Plan month ${n} of ${PLAN.months}, ships ${shipOn}`,
+              shipping_address: snap.shippingAddress,
+              shipping_cost:    snap.planShipEach || 0,
+              tax_amount:       planLaterTax(snap),
+              phone_at_order:   snap.phone,
+              coupon_code:      null,
+              order_reference:  ref,
+            };
+            const lines = planLines.map(l => ({ label: l.plan.monthLabel, qty: l.qty }));
+            if (snap.planKitsPerMonth > 0) lines.push({ label: snap.planKitLabel, qty: snap.planKitsPerMonth });
+            for (const line of lines) {
+              backupRows.push({ ...details, product: line.label, quantity: line.qty });
+              const tryInsert = (lineCols) => sb.from('orders').insert({ ...details, ...lineCols }).select().single();
+              const { data, error } = await insertWithRetry(tryInsert, user.id, ref, line);
+              if (error) throw error;
+              scheduledOrders.push(data);
+            }
+          }
         } else {
           saveError = 'Not signed in (session expired)';
           console.warn('Order placed without a signed-in user; skipping DB insert.');
@@ -2174,13 +2311,13 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
       if (!savedAll) {
         if (!saveError) saveError = `Only ${insertedOrders.length} of ${snap.cart.length} items saved`;
         try {
-          const savedIds = new Set(insertedOrders.map(o => o && o.product));
+          const savedIds = new Set([...insertedOrders, ...scheduledOrders].filter(o => o && !o.skipped).map(o => `${o.order_reference || snap.reference}|${o.product || o.item}`));
           await fetch('/api/public/order-backup', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               reference: snap.reference, error: saveError,
               client_id: userData?.id || null, client_email: userData?.email || '', client_name: userData?.name || '',
-              rows: backupRows.filter(r => !savedIds.has(r.product)),
+              rows: backupRows.filter(r => !savedIds.has(`${r.order_reference}|${r.product}`)),
               cart: snap.cart,
               order: { payment_method: snap.paymentMethodLabel, shipping_method: snap.shippingMethodFinal || null, shipping_address: snap.shippingAddress, shipping_cost: snap.shippingCost, phone_at_order: snap.phone, coupon_code: snap.couponCodeToStore, notes: snap.notes || null, order_reference: snap.reference, status: 'pending' },
             }),
@@ -2190,6 +2327,7 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
 
       if (insertedOrders.length && typeof window.decrementInventoryForOrder === 'function') {
         for (const o of insertedOrders) {
+          if (!o || o.skipped) continue;
           try {
             const res = await window.decrementInventoryForOrder(o);
             if (!res.ok) console.warn('Inventory decrement failed (likely sold out):', res.error);
@@ -2278,7 +2416,9 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
         });
       });
 
-      return insertedOrders;
+      // Scheduled plan months are returned too, so they're marked "payment
+      // sent" along with month 1.
+      return [...insertedOrders.filter(o => o && !o.skipped), ...scheduledOrders];
     };
 
     if (chosenM && chosenM.kind === 'invoice') {
@@ -2384,7 +2524,9 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
   //
   // The exception is a coupon saved with "Override sale-price lock" in
   // Admin → Coupons: that one code discounts reduced items as well.
-  const isReducedLine = (label) => !!(window.isReducedLabel && window.isReducedLabel(label));
+  // A GLP 3-Month Plan line is the reduced price too.
+  const isPlanLine = (label) => !!(window.pfbGlpPlanInfo && window.pfbGlpPlanInfo(label));
+  const isReducedLine = (label) => isPlanLine(label) || !!(window.isReducedLabel && window.isReducedLabel(label));
   const couponOverridesSale = !!(matchedCoupon && matchedCoupon.apply_to_reduced);
   const cartHasReduced = cart.some(it => isReducedLine(it.label));
   // Accessory kits are sold at cost to go with a vial — never discounted, and
@@ -2395,6 +2537,9 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
     if (!matchedCoupon) return false;
     if (isVialKit(label)) return false;
     if (isAccessoryKitLine(label)) return false;
+    // The 3-Month Plan is prepaid at the reduced price; no code comes off it,
+    // not even one with the sale-price override.
+    if (isPlanLine(label)) return false;
     if (isReducedLine(label) && !couponOverridesSale) return false;
     if (matchedCoupon.scope === 'all') return true;
     const scope = matchedCoupon.scope || '';
@@ -2428,8 +2573,13 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
     || /(^|[\s,])(HI|AK|Hi|Ak)\.?([\s,]+\d{5}|\s*$|[\s,]*\n)/.test(a || '')
     || /\b(96[78]\d{2}|99[5-9]\d{2})(-\d{4})?\b/.test(a || '');
   const isHIAK = addrIsHIAK(shippingAddress);
+  // GLP 3-Month Plan: regular shipping is $8 per monthly shipment.
+  const cartHasPlan = cart.some(it => isPlanLine(it.label));
+  const PLAN = window.PFB_GLP_PLAN || { months: 3, shipPerMonth: 8 };
+  const regularShipCost = cartHasPlan ? PLAN.shipPerMonth : 7;
+  const REGULAR_SHIP_VALUE = `Regular Shipping ($${regularShipCost})`;
   const SHIPPING_OPTIONS = [
-    !cartHasNasal && !isHIAK && { value: 'Regular Shipping ($7)',   cost: 7,  label: 'Regular Shipping — $7' },
+    !cartHasNasal && !isHIAK && { value: REGULAR_SHIP_VALUE, cost: regularShipCost, label: `Regular Shipping — $${regularShipCost}` },
     !cartHasNasal && { value: 'Priority Shipping ($15)', cost: 15, label: 'Priority Shipping — $15' },
     !cartHasNasal && { value: 'Local Delivery (temperature controlled)', cost: 0, label: 'Local Delivery (temperature controlled)' },
     pickupSettings.sanJose && (!clientPickup || clientPickup.includes('sanJose')) && { value: 'Pickup San Jose', cost: 0, label: 'Pickup San Jose' },
@@ -2449,6 +2599,17 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
   const shippingCost = isLocalDelivery
     ? (LOCAL_DELIVERY_CITIES.find(c => c.city === deliveryCity)?.cost ?? 0)
     : (SHIPPING_OPTIONS.find(o => o.value === shippingMethod)?.cost ?? 0);
+  // Adding or removing a plan changes the regular shipping price; keep a
+  // chosen "Regular Shipping" in step with it.
+  React.useEffect(() => {
+    if (/^Regular Shipping/.test(shippingMethod) && shippingMethod !== REGULAR_SHIP_VALUE) setShippingMethod(REGULAR_SHIP_VALUE);
+  }, [shippingMethod, REGULAR_SHIP_VALUE]);
+  // The plan's later shipments (months 2–3) are prepaid now: $8 each when
+  // shipped, the same delivery fee when locally delivered, free on pickup.
+  const planLaterShipments = cartHasPlan ? (PLAN.months - 1) : 0;
+  const planShipEach = !cartHasPlan || isPickup || !shippingMethod ? 0
+    : (isLocalDelivery ? shippingCost : PLAN.shipPerMonth);
+  const planFutureShipping = planLaterShipments * planShipEach;
 
   // Subtotals
   const subtotalOriginal = cart.reduce((sum, item) => sum + priceFor(item.label).orig * item.qty, 0);
@@ -2473,8 +2634,18 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
   const couponSavings = cappedSavings;
   // Sales tax: 10% of the merchandise subtotal after coupons (shipping is not taxed).
   const TAX_RATE = 0.10;
+  // Tax on one later month of a GLP 3-Month Plan (its vials + kits), so the
+  // tax paid today can be split across the monthly orders.
+  const planLaterTax = (snap) => {
+    const price = (l) => { const m = String(l || '').match(/\$([\d,.]+)\s*$/); return m ? parseFloat(m[1].replace(/,/g, '')) : 0; };
+    const merch = snap.cart.reduce((s, it) => {
+      const p = window.pfbGlpPlanInfo && window.pfbGlpPlanInfo(it.label);
+      return p ? s + p.perMonth * it.qty : s;
+    }, 0) + (snap.planKitsPerMonth > 0 ? price(snap.planKitLabel) * snap.planKitsPerMonth : 0);
+    return Math.round(merch * TAX_RATE * 100) / 100;
+  };
   const taxAmount = Math.round(subtotalEffective * TAX_RATE * 100) / 100;
-  const cartTotal = subtotalEffective + taxAmount + shippingCost;
+  const cartTotal = subtotalEffective + taxAmount + shippingCost + planFutureShipping;
   const hasPrices = cart.length > 0 && cart.every(item => /\$[\d,.]+/.test(item.label));
 
   // Persist the cart so it survives tab switches and reloads.
@@ -2487,7 +2658,15 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
     prunedRef.current = true;
     const valid = new Set([...productOptions, ...wholesaleOptions]);
     setCart(prev => {
-      const keep = prev.filter(i => valid.has(i.label));
+      // GLP plan / month-to-month lines are checked against the store label
+      // they came from, and re-priced from it in case the price changed.
+      const keep = prev.filter(i => valid.has(i.glpSale || i.label)).map(i => {
+        if (!i.glpSale || !window.pfbGlpPlanLabel) return i;
+        const plan = window.pfbGlpPlanInfo(i.label);
+        const label = plan ? window.pfbGlpPlanLabel(i.glpSale) : window.pfbGlpMonthlyLabel(i.glpSale);
+        // No longer reduced: it's an ordinary line at its store price.
+        return label ? { ...i, label } : { label: i.glpSale, qty: i.qty };
+      });
       if (keep.length !== prev.length) {
         const n = prev.length - keep.length;
         setTimeout(() => showToast(`${n} saved ${n === 1 ? 'item was' : 'items were'} updated in the store — please re-add`), 0);
@@ -2557,8 +2736,9 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
             </h3>
             <p style={{ fontSize: 13.5, color: 'rgba(255,255,255,0.6)', lineHeight: 1.55, marginBottom: 14 }}>
               We've added the accessory kit that matches{' '}
-              <strong style={{ color: 'rgba(255,255,255,0.85)' }}>{accessoryPromptFor.product.replace(/\s*—\s*\$[\d,.]+\s*$/, '')}</strong>.
+              <strong style={{ color: 'rgba(255,255,255,0.85)' }}>{(window.pfbGlpBaseName ? window.pfbGlpBaseName(accessoryPromptFor.product) : accessoryPromptFor.product).replace(/\s*—\s*\$[\d,.]+\s*$/, '')}</strong>.
               It includes everything needed to accompany your purchase.
+              {accessoryPromptFor.per > 1 && window.pfbGlpPlanInfo && window.pfbGlpPlanInfo(accessoryPromptFor.product) && ' On the 3-Month Plan you get one kit with each monthly shipment.'}
             </p>
             <div style={{
               display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
@@ -2570,13 +2750,13 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
                 {window.ACCESSORY_KIT_LABEL || 'Accessory Kit'}{' '}
                 <span style={{ color: 'rgba(255,255,255,0.55)', fontWeight: 400 }}>· {window.ACCESSORY_KIT_SUMMARY || ''}</span>
               </span>
-              <span style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.55)', whiteSpace: 'nowrap' }}>{accessoryPromptFor.kitLabel.match(/\$[\d.]+/)?.[0] || ''}</span>
+              <span style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.55)', whiteSpace: 'nowrap' }}>{accessoryPromptFor.per > 1 ? `${accessoryPromptFor.per} × ` : ''}{accessoryPromptFor.kitLabel.match(/\$[\d.]+/)?.[0] || ''}</span>
             </div>
             <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer', marginBottom: 18 }}>
               <input type="checkbox" checked={kitOptOut} onChange={e => setKitOptOut(e.target.checked)}
                 style={{ width: 18, height: 18, marginTop: 1, accentColor: '#2997ff', flexShrink: 0, cursor: 'pointer' }} />
               <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.7)', lineHeight: 1.5 }}>
-                Remove the accessory kit. I understand my vial will come without any syringes, wipes, or BAC water.
+                Remove the accessory kit{accessoryPromptFor.per > 1 ? 's' : ''}. I understand my vial{accessoryPromptFor.per > 1 ? 's' : ''} will come without any syringes, wipes, or BAC water.
               </span>
             </label>
             <button type="button" onClick={closeKitPopup} className="btn-primary" style={{
@@ -2680,11 +2860,17 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
                 const photo = getProductPhoto(item.label);
                 const parsed = parseLabel(item.label);
                 const { orig, eff, discounted } = priceFor(item.label);
+                const glp = item.glpSale && window.pfbGlpSaleInfo ? window.pfbGlpSaleInfo(item.glpSale) : null;
+                const plan = window.pfbGlpPlanInfo ? window.pfbGlpPlanInfo(item.label) : null;
+                if (plan) { parsed.strength = plan.base.split(/[—–]/).slice(1).join(' ').trim(); }
                 return (
                   <div key={item.label} style={{
+                    background: 'rgba(255,255,255,0.04)',
+                    border: '1px solid ' + (plan ? 'rgba(123,227,154,0.3)' : 'rgba(255,255,255,0.06)'), borderRadius: 12,
+                  }}>
+                  <div style={{
                     display: 'flex', alignItems: 'center', gap: 14,
-                    padding: 12, background: 'rgba(255,255,255,0.04)',
-                    border: '1px solid rgba(255,255,255,0.06)', borderRadius: 12,
+                    padding: 12,
                   }}>
                     <div style={{
                       width: 56, height: 56, borderRadius: 10, flexShrink: 0,
@@ -2751,6 +2937,8 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
                         <path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
                       </svg>
                     </button>
+                  </div>
+                  {glp && <GlpPlanPicker glp={glp} isPlan={!!plan} qty={item.qty} onChange={mode => setGlpMode(item, mode)} />}
                   </div>
                 );
               })}
@@ -2862,6 +3050,12 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
                     {shippingMethod ? (shippingCost > 0 ? `$${shippingCost.toFixed(2)}` : 'Free') : '—'}
                   </span>
                 </div>
+                {cartHasPlan && shippingMethod && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'rgba(255,255,255,0.7)' }}>
+                    <span>{isPickup ? 'Pickups' : (isLocalDelivery ? 'Deliveries' : 'Shipping')}, months 2–{PLAN.months} ({planLaterShipments} × {planShipEach > 0 ? `$${planShipEach.toFixed(2)}` : 'free'})</span>
+                    <span style={{ color: '#f5f5f7' }}>{planFutureShipping > 0 ? `$${planFutureShipping.toFixed(2)}` : 'Free'}</span>
+                  </div>
+                )}
                 <div style={{ height: 1, background: 'rgba(255,255,255,0.08)', margin: '2px 0' }} />
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
                   <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.7)' }}>Estimated total</span>
@@ -3187,7 +3381,7 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
                   value={shippingAddress}
                   onChange={e => {
                     setShippingAddress(e.target.value);
-                    if (addrIsHIAK(e.target.value) && shippingMethod === 'Regular Shipping ($7)') setShippingMethod('Priority Shipping ($15)');
+                    if (addrIsHIAK(e.target.value) && /^Regular Shipping/.test(shippingMethod)) setShippingMethod('Priority Shipping ($15)');
                     if (fieldErrors.address) setFieldErrors(prev => ({ ...prev, address: undefined }));
                   }}
                   aria-invalid={!!fieldErrors.address}
@@ -4381,6 +4575,7 @@ const Portal = ({ userId, onLogout }) => {
           if (s === 'shipped') return 'In Transit';
           if (s === 'completed' || s === 'delivered') return 'Delivered';
           if (s === 'cancelled') return 'Cancelled';
+          if (s === 'scheduled') return 'Scheduled (prepaid plan)';
           if (s === 'paid') return 'Processing';      // legacy (pre payment_status)
           if (s === 'invoiced') return 'Invoice sent'; // legacy
           const pay = o.payment_status;

@@ -2,7 +2,8 @@
 // Pulls from the same `orders` table as AllOrders; groups line items by product
 // and sums quantity so packing/shipping can be batched.
 
-const TALLY_STATUS_EXCLUDE = ['cancelled', 'completed'];
+// 'scheduled' = a GLP 3-Month Plan month that isn't due yet; it joins the tally once set to pending.
+const TALLY_STATUS_EXCLUDE = ['cancelled', 'completed', 'scheduled'];
 
 function tallyItems(orders) {
   const byProduct = {};

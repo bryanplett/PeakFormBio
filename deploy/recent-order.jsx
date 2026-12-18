@@ -19,7 +19,8 @@
   };
 
   const PAID = ['paid', 'reported', 'invoiced'];
-  const CLOSED = ['shipped', 'completed', 'delivered', 'cancelled', 'paid', 'invoiced'];
+  // 'scheduled' = a prepaid GLP 3-Month Plan month: it's paid for with month 1.
+  const CLOSED = ['shipped', 'completed', 'delivered', 'cancelled', 'paid', 'invoiced', 'scheduled'];
 
   // Group raw order rows by reference → unpaid, recent (30 days) orders, newest first.
   const unpaidGroups = (rows) => {
