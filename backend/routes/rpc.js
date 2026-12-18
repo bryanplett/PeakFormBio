@@ -4,6 +4,13 @@ import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
 
+// Order rows carry the cart label with its price ("Tirzepatide — 60mg — $125");
+// inventory rows are keyed by the product name alone ("Tirzepatide — 60mg"),
+// the same way Admin's canonicalProductName() reads them.
+function stockName(label) {
+  return String(label || '').replace(/\s+[—–]\s+\$[\d,.]+\s*$/, '').trim();
+}
+
 // POST /api/rpc/apply_order_to_inventory
 router.post('/apply_order_to_inventory', requireAuth, async (req, res) => {
   const { p_order_id } = req.body;
@@ -23,14 +30,14 @@ router.post('/apply_order_to_inventory', requireAuth, async (req, res) => {
     }
     const order = orderRes.rows[0];
 
-    const productName = order.product || order.item;
+    const productName = stockName(order.product || order.item);
     const qty = parseInt(order.quantity || order.qty || 1);
 
     if (productName) {
       await client.query(
         `INSERT INTO inventory (product_name, stock, updated_at)
-         VALUES ($1, -$2, now())
-         ON CONFLICT (product_name) DO UPDATE SET stock = inventory.stock - $2, updated_at = now()`,
+         VALUES ($1, -($2::int), now())
+         ON CONFLICT (product_name) DO UPDATE SET stock = inventory.stock - $2::int, updated_at = now()`,
         [productName, qty]
       );
     }
@@ -65,12 +72,12 @@ router.post('/revert_order_from_inventory', requireAuth, async (req, res) => {
     }
     const order = orderRes.rows[0];
 
-    const productName = order.product || order.item;
+    const productName = stockName(order.product || order.item);
     const qty = parseInt(order.quantity || order.qty || 1);
 
     if (productName) {
       await client.query(
-        `UPDATE inventory SET stock = stock + $1, updated_at = now() WHERE product_name = $2`,
+        `UPDATE inventory SET stock = stock + $1::int, updated_at = now() WHERE product_name = $2`,
         [qty, productName]
       );
     }
