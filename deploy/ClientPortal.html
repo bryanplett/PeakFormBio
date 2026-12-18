@@ -28,7 +28,7 @@
 <script src="recon-presets.js"></script>
 <script type="text/babel" src="recon-calculator.jsx"></script>
 <script type="text/babel" src="payment-instructions.jsx?v=2"></script>
-<script type="text/babel" src="recent-order.jsx?v=2"></script>
+<script type="text/babel" src="recent-order.jsx?v=3"></script>
 <script type="text/babel" src="hormone-portal.jsx?v=1"></script>
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -335,7 +335,7 @@ const statusColors = {
   'In Transit': { bg: 'rgba(255,159,10,0.13)', color: '#b86b00' },
   'Processing': { bg: 'rgba(0,102,204,0.10)', color: '#0055b3' },
   'Awaiting payment': { bg: 'rgba(255,159,10,0.14)', color: '#b86b00' },
-  'Scheduled (prepaid plan)': { bg: 'rgba(41,151,255,0.14)', color: '#2997ff' },
+  'Prepaid': { bg: 'rgba(52,199,89,0.14)', color: '#1f8a3b' },
   'Payment review':   { bg: 'rgba(0,102,204,0.10)', color: '#0055b3' },
   'Invoice sent':     { bg: 'rgba(0,102,204,0.10)', color: '#0055b3' },
   'Cancelled':        { bg: 'rgba(255,69,58,0.12)', color: '#c0392b' },
@@ -2226,7 +2226,7 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
             const kitNote = kit ? `WHOLESALE: ${rawItem.qty}× ${kit.base} ${kit.kitName}` : '';
             const planNote = plan
               ? `${PLAN.months}-MONTH PLAN: ${rawItem.qty}× ${plan.base}, month 1 of ${PLAN.months}. Months 2–${PLAN.months} prepaid, scheduled as ${Array.from({ length: PLAN.months - 1 }, (_, i) => `${snap.reference}-M${i + 2}`).join(', ')}`
-              : (laterKits ? `${laterKits} more kit${laterKits === 1 ? '' : 's'} ship with plan months 2–${PLAN.months}` : '');
+              : (laterKits ? `${PLAN.months}-MONTH PLAN, month 1 of ${PLAN.months}. ${laterKits} more kit${laterKits === 1 ? '' : 's'} ship with months 2–${PLAN.months} (${Array.from({ length: PLAN.months - 1 }, (_, i) => `${snap.reference}-M${i + 2}`).join(', ')})` : '');
             if (item.qty <= 0) { insertedOrders.push({ product: item.label, skipped: true }); continue; }
             const orderDetails = {
               client_id: user.id,
@@ -3901,7 +3901,7 @@ const PurchaseHistory = ({ orders }) => {
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 760 }}>
         {shown.map(g => {
-          const sc = statusColors[g.status] || { bg: 'rgba(255,255,255,0.07)', color: 'rgba(255,255,255,0.5)' };
+          const sc = statusColors[g.status] || (/^Prepaid/.test(g.status) && statusColors.Prepaid) || { bg: 'rgba(255,255,255,0.07)', color: 'rgba(255,255,255,0.5)' };
           const count = g.items.reduce((n, i) => n + (Number(i.qty) || 0), 0);
           return (
             <article key={g.key} className="card" style={{ padding: 20 }}>
@@ -4570,12 +4570,24 @@ const Portal = ({ userId, onLogout }) => {
 
         // Map Supabase rows → shape the rest of the portal expects.
         // Display reflects BOTH fulfillment (status) and payment (payment_status).
+        // GLP 3-Month Plan: months 2+ ("<ref>-M2") were paid for with month 1,
+        // so they never ask for payment.
+        const planParent = (o) => { const m = /^(.+)-M\d+$/.exec(o.order_reference || ''); return m ? m[1] : null; };
         const displayStatus = (o) => {
           const s = o.status || 'pending';
+          if (planParent(o)) {
+            if (s === 'shipped') return 'In Transit';
+            if (s === 'completed' || s === 'delivered') return 'Delivered';
+            if (s === 'cancelled') return 'Cancelled';
+            if (s === 'scheduled') {
+              const d = /Ship on or after ([A-Za-z]{3} \d{1,2})/.exec(o.notes || '');
+              return d ? `Prepaid · ships ${d[1]}` : 'Prepaid';
+            }
+            return 'Prepaid · processing';
+          }
           if (s === 'shipped') return 'In Transit';
           if (s === 'completed' || s === 'delivered') return 'Delivered';
           if (s === 'cancelled') return 'Cancelled';
-          if (s === 'scheduled') return 'Scheduled (prepaid plan)';
           if (s === 'paid') return 'Processing';      // legacy (pre payment_status)
           if (s === 'invoiced') return 'Invoice sent'; // legacy
           const pay = o.payment_status;
@@ -4592,7 +4604,7 @@ const Portal = ({ userId, onLogout }) => {
           qty: o.quantity,
           status: displayStatus(o),
           reference: o.order_reference || '',
-          paymentMethod: o.payment_method || '',
+          paymentMethod: planParent(o) ? `Paid with 3-Month Plan ${planParent(o)}` : (o.payment_method || ''),
           shippingMethod: o.shipping_method || '',
         }));
 

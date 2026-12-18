@@ -196,6 +196,22 @@ router.patch('/:table', requireAuth, async (req, res) => {
   const sql = `UPDATE "${table}" SET ${setClauses} ${where} RETURNING *`;
   try {
     const result = await pool.query(sql, [...values, ...filterValues]);
+    // GLP 3-Month Plan: months 2+ (order refs "<ref>-M2", "<ref>-M3") were paid
+    // for with month 1, so their payment status always follows month 1's —
+    // reported, paid, or back to unpaid. Same client only.
+    if (table === 'orders' && cols.includes('payment_status')) {
+      const parents = new Map();
+      result.rows.forEach(r => {
+        if (r.order_reference && !/-M\d+$/.test(r.order_reference)) parents.set(r.order_reference + '|' + r.client_id, r);
+      });
+      for (const r of parents.values()) {
+        await pool.query(
+          `UPDATE orders SET payment_status = $1
+            WHERE order_reference LIKE $2 AND order_reference ~ '-M[0-9]+$' AND client_id IS NOT DISTINCT FROM $3`,
+          [r.payment_status, r.order_reference.replace(/[%_\\]/g, '\\$&') + '-M%', r.client_id]
+        ).catch(e => console.warn('Plan payment sync failed:', e.message));
+      }
+    }
     if (_single === '1' || _single === 'true') {
       return res.json(result.rows[0] || null);
     }

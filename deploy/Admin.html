@@ -273,7 +273,20 @@ function groupOrders(sorted) {
 }
 
 // Shared with referrals-report.jsx (separate Babel scope).
-Object.assign(window, { readStatuses, computeGroupTotals, groupOrders });
+// GLP 3-Month Plan: the later months' order rows of plan <ref>, one array per
+// month ("<ref>-M2", "<ref>-M3"), for the same client.
+function planLaterGroups(allOrders, ref, clientId) {
+  const byRef = new Map();
+  (allOrders || []).forEach(o => {
+    const m = /^(.+)-M(\d+)$/.exec(o.order_reference || '');
+    if (!m || m[1] !== ref || o.client_id !== clientId) return;
+    if (!byRef.has(o.order_reference)) byRef.set(o.order_reference, []);
+    byRef.get(o.order_reference).push(o);
+  });
+  return [...byRef.values()];
+}
+
+Object.assign(window, { readStatuses, computeGroupTotals, groupOrders, planLaterGroups });
 
 // ─── Inventory helper ────────────────────────────────────────────────────────────────
 // Cart labels look like "Retatrutide — 10mg — $160". The inventory table is
@@ -396,6 +409,14 @@ const OrdersTable = ({
               const c = showClient ? (clientById && clientById[first.client_id]) : client;
               const totals = computeGroupTotals(g.orders, couponsByCode);
               const { fulfillment, payment } = readStatuses(first);
+              // GLP 3-Month Plan: months 2+ ("<ref>-M2") were paid for with
+              // month 1 ("<ref>"), and their payment follows it.
+              const planMonth = /^(.+)-M(\d+)$/.exec(first.order_reference || '');
+              const planPaidOn = planMonth ? planMonth[1] : null;
+              const planLater = !planMonth && first.order_reference
+                ? planLaterGroups(orders, first.order_reference, first.client_id) : [];
+              const planTotal = planLater.length
+                ? totals.total + planLater.reduce((s, rows) => s + computeGroupTotals(rows, couponsByCode).total, 0) : 0;
               const sc  = STATUS_COLORS[fulfillment] || STATUS_COLORS.pending;
               const pc  = STATUS_COLORS[payment]     || STATUS_COLORS.unpaid;
               const couponLabel = totals.coupon
@@ -519,9 +540,24 @@ const OrdersTable = ({
                         ${totals.original.toFixed(2)}
                       </div>
                     )}
-                    <div style={{ fontSize: 15, fontWeight: 600, color: '#fff' }}>
-                      ${totals.total.toFixed(2)}
-                    </div>
+                    {planPaidOn ? (
+                      <>
+                        <div style={{ fontSize: 15, fontWeight: 600, color: '#7be39a' }}>Prepaid</div>
+                        <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', marginTop: 2, whiteSpace: 'normal', lineHeight: 1.4 }}>
+                          ${totals.total.toFixed(2)} value<br />paid with {planPaidOn}
+                        </div>
+                      </>
+                    ) : (
+                      <div style={{ fontSize: 15, fontWeight: 600, color: '#fff' }}>
+                        ${totals.total.toFixed(2)}
+                      </div>
+                    )}
+                    {planLater.length > 0 && (
+                      <div style={{ fontSize: 11.5, color: '#64d2ff', marginTop: 4, fontWeight: 600, whiteSpace: 'normal', lineHeight: 1.4 }}>
+                        Plan paid ${planTotal.toFixed(2)}
+                        <div style={{ fontWeight: 400, color: 'rgba(255,255,255,0.45)' }}>covers months 2–{planLater.length + 1}</div>
+                      </div>
+                    )}
                     {totals.discount > 0 && (
                       <div style={{ fontSize: 11, color: '#7be39a', marginTop: 2 }}>
                         −${totals.discount.toFixed(2)} off
@@ -557,6 +593,15 @@ const OrdersTable = ({
                     </select>
                   </td>
                   <td style={{ padding: '14px 18px' }}>
+                    {planPaidOn ? (
+                      <span title={`Paid with 3-Month Plan order ${planPaidOn}. Change payment on that order.`} style={{
+                        display: 'inline-block', background: pc.bg, color: pc.fg, fontWeight: 600, fontSize: 12.5,
+                        borderRadius: 12, padding: '5px 12px', lineHeight: 1.35,
+                      }}>
+                        {payment === 'paid' ? 'Paid' : payment === 'unpaid' ? 'Awaiting plan payment' : payment[0].toUpperCase() + payment.slice(1)}
+                        <div style={{ fontWeight: 400, fontSize: 11, opacity: 0.85 }}>3-Month Plan · {planPaidOn}</div>
+                      </span>
+                    ) : (
                     <select
                       value={payment}
                       onChange={e => onSetGroupPaymentStatus && onSetGroupPaymentStatus(g.orders, e.target.value)}
@@ -570,6 +615,7 @@ const OrdersTable = ({
                       }}>
                       {PAYMENT_OPTIONS.map(s => <option key={s} value={s} style={{ background: '#1a1a1c', color: '#fff' }}>{s}</option>)}
                     </select>
+                    )}
                   </td>
                 </tr>
               );
@@ -1021,6 +1067,15 @@ const ClientDetail = ({ client, onBack, onEdit, onMealPlan }) => {
   };
   const setGroupPaymentStatus = async (groupOrdersList, payment_status) => {
     await Promise.all(groupOrdersList.map(o => setOrderPaymentStatus(o.id, payment_status)));
+    // The server moves a 3-Month Plan's later months along with month 1;
+    // show that here without waiting for a refresh.
+    const first = groupOrdersList[0] || {};
+    const ref = first.order_reference;
+    if (ref && !/-M\d+$/.test(ref)) {
+      const val = payment_status && payment_status !== 'unpaid' ? payment_status : null;
+      setOrders(o => (o || []).map(x => (x.client_id === first.client_id && (x.order_reference || '').startsWith(ref + '-M') && /-M\d+$/.test(x.order_reference))
+        ? { ...x, payment_status: val } : x));
+    }
   };
 
   const savePlan = async (kind) => {
@@ -1229,6 +1284,15 @@ const AllOrders = ({ clients, onOpenClient, onBack }) => {
   };
   const setGroupPaymentStatus = async (groupOrdersList, payment_status) => {
     await Promise.all(groupOrdersList.map(o => setOrderPaymentStatus(o.id, payment_status)));
+    // The server moves a 3-Month Plan's later months along with month 1;
+    // show that here without waiting for a refresh.
+    const first = groupOrdersList[0] || {};
+    const ref = first.order_reference;
+    if (ref && !/-M\d+$/.test(ref)) {
+      const val = payment_status && payment_status !== 'unpaid' ? payment_status : null;
+      setOrders(o => (o || []).map(x => (x.client_id === first.client_id && (x.order_reference || '').startsWith(ref + '-M') && /-M\d+$/.test(x.order_reference))
+        ? { ...x, payment_status: val } : x));
+    }
   };
 
   // Filter chips understand both fulfillment values AND payment values

@@ -27,6 +27,8 @@
     const m = new Map();
     (rows || []).forEach(o => {
       if (!o.order_reference) return;
+      // 3-Month Plan months 2+ ("<ref>-M2") are paid for with month 1.
+      if (/-M\d+$/.test(o.order_reference)) return;
       if (CLOSED.includes(o.status || 'pending') || PAID.includes(o.payment_status)) return;
       if (!m.has(o.order_reference)) m.set(o.order_reference, []);
       m.get(o.order_reference).push(o);
@@ -68,7 +70,9 @@
       const label = String(g[0].payment_method || '');
       const byLabel = list.find(m => m.label && (label === m.label || label.toLowerCase().startsWith(String(m.label).toLowerCase())));
       return {
-        ref, items: g.map(o => `${o.quantity || 1}× ${o.product}`),
+        ref, items: g.map(o => `${o.quantity || 1}× ${o.product}`).concat(
+          (rawOrders || []).some(o => (o.order_reference || '').startsWith(ref + '-M') && /-M\d+$/.test(o.order_reference))
+            ? ['3-Month Plan: covers months 2 and 3 too'] : []),
         total: s.total || rowTotal(g),
         methodId: s.methodId || (byLabel && byLabel.id) || '',
         isInvoice: (byLabel && byLabel.kind === 'invoice') || /invoice|card/i.test(label),
