@@ -6,6 +6,7 @@ Newest first. To roll back, ask Claude: "revert live to restore point <commit>".
 
 | Date pushed live | Commit | What it is |
 |---|---|---|
+| 2026-12-18 | `49aa498` | GLP 3-Month Plan: reduced GLP price only when 3 months are prepaid (one vial + kit ships per month, $8 shipping per shipment, no coupons); month to month at full price; months 2–3 saved as "scheduled" orders. Revert to `6a95370` to undo; plan orders already placed keep their scheduled months. |
 | 2026-12-17 (client name only) | `19fc564` | COA auto-blur narrowed to the client name; older blurs redone automatically, hand-drawn areas kept. |
 | 2026-12-17 (blur) | `1adb932` | COAs auto-blurred (client details, lab verify info, QR codes); originals admin-only; Edit blur editor in Product Media. Revert to `49a421e` to undo; already-blurred COAs stay blurred, but new uploads would no longer be blurred. |
 | 2026-12-17 (later) | `cd31088` | White COA QR codes (White QR / White SVG downloads in Product Media) for dark labels. Revert to `f206912` to undo. |
