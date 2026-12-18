@@ -31,7 +31,7 @@
 <script type="text/babel" src="portal-access.jsx?v=1"></script>
 <script type="text/babel" src="client-invite.jsx?v=2"></script>
 <script type="text/babel" src="coupons-manager.jsx?v=20261207"></script>
-<script type="text/babel" src="fulfillment-tally.jsx"></script>
+<script type="text/babel" src="fulfillment-tally.jsx?v=3"></script>
 <script src="accessory-kits.js?v=2"></script>
 <script src="fulfillment-rules.js?v=1"></script>
 <script type="text/babel" src="fulfillment-assign.jsx?v=6"></script>
@@ -144,6 +144,7 @@ const ADMIN_EMAIL = 'bryanplett@gmail.com';
 const STATUS_COLORS = {
   pending: { bg: 'rgba(255,159,10,0.14)', fg: '#ff9f0a' },
   scheduled: { bg: 'rgba(41,151,255,0.10)', fg: '#64d2ff' },   // GLP 3-Month Plan, months 2+
+  'needs confirmation': { bg: 'rgba(255,69,58,0.16)', fg: '#ff6961' },   // auto-generated plan month, on hold
   invoiced: { bg: 'rgba(41,151,255,0.14)', fg: '#2997ff' },
   paid: { bg: 'rgba(52,199,89,0.14)', fg: '#34c759' },
   reported: { bg: 'rgba(41,151,255,0.14)', fg: '#2997ff' },
@@ -161,12 +162,12 @@ const STATUS_COLORS = {
 
 // Legacy combined list (kept for the status-filter chips on All Orders, which
 // search both fulfillment and payment values).
-const STATUS_OPTIONS = ['pending', 'scheduled', 'invoiced', 'paid', 'shipped', 'delivered', 'completed', 'cancelled'];
+const STATUS_OPTIONS = ['pending', 'scheduled', 'needs confirmation', 'invoiced', 'paid', 'shipped', 'delivered', 'completed', 'cancelled'];
 
 // Split status: one dropdown for fulfillment, one for payment.
 // Migration 2026_payment_status.sql moved 'invoiced'/'paid' off of `status`
 // onto its own `payment_status` column.
-const FULFILLMENT_OPTIONS = ['scheduled', 'pending', 'Sent Kaia', 'Sent Victor', 'Sent Melissa', 'Sent Christi', 'Sent Bryan', 'shipped', 'Packed SJ', 'Packed MH', 'completed', 'cancelled'];
+const FULFILLMENT_OPTIONS = ['scheduled', 'needs confirmation', 'pending', 'Sent Kaia', 'Sent Victor', 'Sent Melissa', 'Sent Christi', 'Sent Bryan', 'shipped', 'Packed SJ', 'Packed MH', 'completed', 'cancelled'];
 const PAYMENT_OPTIONS     = ['unpaid', 'reported', 'invoiced', 'paid'];
 
 // Read effective fulfillment + payment from an order row, transparently
@@ -286,7 +287,23 @@ function planLaterGroups(allOrders, ref, clientId) {
   return [...byRef.values()];
 }
 
-Object.assign(window, { readStatuses, computeGroupTotals, groupOrders, planLaterGroups });
+// Cancel the months of a 3-Month Plan that haven't shipped (backend/routes/plan.js).
+async function cancelPlan(ref) {
+  if (!window.confirm(`Cancel the remaining months of 3-Month Plan ${ref}?\n\nMonths that haven't shipped are cancelled and any stock they took is put back. Refunds are up to you.`)) return;
+  try {
+    const token = (window.sb && window.sb.getToken && window.sb.getToken()) || localStorage.getItem('_pfb_token');
+    const r = await fetch('/api/plan/cancel', { method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ ref }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.message || 'Cancel failed');
+    window.alert(j.cancelled && j.cancelled.length ? `Cancelled: ${j.cancelled.join(', ')}` : 'Nothing left to cancel.');
+    window.location.reload();
+  } catch (e) { window.alert(e.message); }
+}
+const isAutoPlanOrder = (o) => !!(o && ((o.plan_meta && o.plan_meta.auto_generated) || /^AUTO-GENERATED/.test(o.notes || '')));
+
+Object.assign(window, { readStatuses, computeGroupTotals, groupOrders, planLaterGroups, cancelPlan, isAutoPlanOrder });
 
 // ─── Inventory helper ────────────────────────────────────────────────────────────────
 // Cart labels look like "Retatrutide — 10mg — $160". The inventory table is
@@ -431,6 +448,20 @@ const OrdersTable = ({
                   </td>
                   <td style={{ padding: '14px 18px', fontSize: 12.5, color: '#2997ff', fontWeight: 500, whiteSpace: 'nowrap' }}>
                     {first.order_reference || '—'}
+                    {(() => {
+                      const ref = planMonth ? planPaidOn : (planLater.length ? first.order_reference : null);
+                      if (!ref) return null;
+                      const pool = planMonth ? [g.orders] : planLater;
+                      const open = pool.some(rows => ['scheduled', 'needs confirmation'].includes(readStatuses(rows[0]).fulfillment));
+                      if (!open) return null;
+                      return (
+                        <button type="button" onClick={() => cancelPlan(ref)}
+                          style={{ display: 'block', marginTop: 8, background: 'transparent', border: '1px solid rgba(255,69,58,0.4)',
+                            color: '#ff6961', borderRadius: 980, padding: '3px 10px', fontSize: 11.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                          Cancel plan
+                        </button>
+                      );
+                    })()}
                   </td>
                   {showClient && (
                     <td style={{ padding: '14px 18px', fontSize: 14 }}>
@@ -449,6 +480,26 @@ const OrdersTable = ({
                     </td>
                   )}
                   <td style={{ padding: '14px 18px', fontSize: 14 }}>
+                    {isAutoPlanOrder(first) && (() => {
+                      const held = fulfillment === 'needs confirmation';
+                      return (
+                        <div style={{ marginBottom: 10, whiteSpace: 'normal', padding: '8px 10px', borderRadius: 10,
+                          background: held ? 'rgba(255,69,58,0.12)' : 'rgba(255,255,255,0.05)',
+                          border: '1px solid ' + (held ? 'rgba(255,69,58,0.4)' : 'rgba(255,255,255,0.1)') }}>
+                          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 0.4, color: held ? '#ff6961' : 'rgba(255,255,255,0.6)' }}>AUTO-GENERATED</div>
+                          <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.75)', marginTop: 3, lineHeight: 1.4 }}>
+                            {held
+                              ? <>Client didn't reorder, so it moved up a dose. <strong>Reach out to confirm</strong>, then set to pending.</>
+                              : <>Client didn't reorder; made at the next dose up.</>}
+                          </div>
+                          {held && (
+                            <div style={{ fontSize: 11.5, color: '#f5f5f7', marginTop: 3 }}>
+                              {[c?.name, first.phone_at_order || c?.phone, c?.email].filter(Boolean).join(' · ')}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                     {first.shipping_method && (
                       <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 8,
                         background: first.shipping_method.startsWith('Pickup') ? 'rgba(255,159,10,0.12)' : 'rgba(41,151,255,0.12)',
@@ -589,7 +640,7 @@ const OrdersTable = ({
                         backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23ffffff' stroke-width='1.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E\")",
                         backgroundRepeat: 'no-repeat', backgroundPosition: 'right 10px center',
                       }}>
-                      {FULFILLMENT_OPTIONS.map(s => <option key={s} value={s} style={{ background: '#1a1a1c', color: '#fff' }}>{s}</option>)}
+                      {FULFILLMENT_OPTIONS.map(s => <option key={s} value={s} style={{ background: '#1a1a1c', color: '#fff' }}>{s === 'needs confirmation' ? 'confirm first' : s}</option>)}
                     </select>
                   </td>
                   <td style={{ padding: '14px 18px' }}>

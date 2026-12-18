@@ -7,6 +7,7 @@
   const STATUS_COLORS = {
     pending:   { bg: 'rgba(255,159,10,0.16)', fg: '#ff9f0a' },
     scheduled: { bg: 'rgba(41,151,255,0.10)', fg: '#64d2ff' },
+    'needs confirmation': { bg: 'rgba(255,69,58,0.16)', fg: '#ff6961' },
     invoiced:  { bg: 'rgba(41,151,255,0.16)', fg: '#2997ff' },
     paid:      { bg: 'rgba(52,199,89,0.16)',  fg: '#34c759' },
     reported:  { bg: 'rgba(41,151,255,0.16)', fg: '#2997ff' },
@@ -17,7 +18,7 @@
     unpaid:    { bg: 'rgba(255,159,10,0.16)', fg: '#ff9f0a' },
   };
 
-  const FULFILLMENT_OPTIONS = ['scheduled', 'pending', 'shipped', 'delivered', 'completed', 'cancelled'];
+  const FULFILLMENT_OPTIONS = ['scheduled', 'needs confirmation', 'pending', 'shipped', 'delivered', 'completed', 'cancelled'];
   const PAYMENT_OPTIONS     = ['unpaid', 'reported', 'invoiced', 'paid'];
 
   function readStatuses(o) {

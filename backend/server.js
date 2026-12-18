@@ -9,6 +9,7 @@ import dataRouter from './routes/data.js';
 import storageRouter from './routes/storage.js';
 import rpcRouter from './routes/rpc.js';
 import notificationsRouter from './routes/notifications.js';
+import planRouter, { ensurePlanColumns, runPlanJobs } from './routes/plan.js';
 import productMediaRouter, { ensureProductMediaTable } from './routes/product-media.js';
 import bcrypt from 'bcryptjs';
 import { BASE_SCHEMA } from './schema.js';
@@ -26,6 +27,7 @@ app.use('/api/data',    dataRouter);
 app.use('/api/storage', storageRouter);
 app.use('/api/rpc',     rpcRouter);
 app.use('/api/notifications', notificationsRouter);
+app.use('/api/plan',    planRouter);       // GLP 3-Month Plan: prepaid months 2–3
 app.use('/api', productMediaRouter);   // product cards, info cards, COAs
 app.get('/api/health',  (_req, res) => res.json({ ok: true }));
 
@@ -759,6 +761,15 @@ async function init() {
     );
     console.log('Admin account ensured for: ' + adminEmail);
   }
+
+  // GLP 3-Month Plan: reminders + auto-generated months, checked hourly.
+  try {
+    await ensurePlanColumns();
+    console.log('3-Month Plan columns ensured.');
+    const tick = () => runPlanJobs().catch(e => console.warn('Plan jobs failed:', e.message));
+    setTimeout(tick, 60 * 1000);
+    setInterval(tick, 60 * 60 * 1000);
+  } catch (e) { console.warn('3-Month Plan setup failed:', e.message); }
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log('Server listening on 0.0.0.0:' + PORT);

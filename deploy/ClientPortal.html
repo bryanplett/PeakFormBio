@@ -29,6 +29,7 @@
 <script type="text/babel" src="recon-calculator.jsx"></script>
 <script type="text/babel" src="payment-instructions.jsx?v=2"></script>
 <script type="text/babel" src="recent-order.jsx?v=3"></script>
+<script type="text/babel" src="plan-credits.jsx?v=1"></script>
 <script type="text/babel" src="hormone-portal.jsx?v=1"></script>
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -749,16 +750,13 @@ const GlpPlanPicker = ({ glp, isPlan, qty, onChange }) => {
     background: active ? 'rgba(41,151,255,0.14)' : 'rgba(255,255,255,0.03)',
     border: '1px solid ' + (active ? 'rgba(41,151,255,0.6)' : 'rgba(255,255,255,0.1)'),
   });
-  const dates = [];
-  for (let n = 2; n <= PLAN.months; n++) {
-    dates.push(window.pfbGlpShipDate(n).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
-  }
   return (
     <div style={{ padding: '0 12px 12px' }}>
       <div role="radiogroup" aria-label="How would you like to buy this?" style={{ display: 'flex', gap: 8 }}>
         <button type="button" role="radio" aria-checked={isPlan} onClick={() => onChange('plan')} style={opt(isPlan)}>
           <div style={{ fontSize: 13, fontWeight: 600 }}>{PLAN.months}-Month Plan</div>
           <div style={{ fontSize: 12, color: '#7be39a', fontWeight: 600, marginTop: 2 }}>${glp.sale}/mo</div>
+          <div style={{ fontSize: 11.5, color: '#7be39a', marginTop: 2 }}>Any dose</div>
           <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.5)', marginTop: 2 }}>Prepay ${glp.sale * PLAN.months}{qty > 1 ? ' each' : ''}</div>
         </button>
         <button type="button" role="radio" aria-checked={!isPlan} onClick={() => onChange('monthly')} style={opt(!isPlan)}>
@@ -769,7 +767,7 @@ const GlpPlanPicker = ({ glp, isPlan, qty, onChange }) => {
       </div>
       <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.55)', lineHeight: 1.5, marginTop: 8 }}>
         {isPlan
-          ? <>Paid today for {PLAN.months} months. One month's supply ships now and the rest ship one month at a time (about {dates.join(' and ')}), each with its accessory kit. Shipping is ${PLAN.shipPerMonth} per month.</>
+          ? <>Paid today for {PLAN.months} months. Month 1 ships now. You order months 2 and 3 from your portal with no payment, each at least 2 weeks after the one before, staying on your dose or moving up. The ${glp.sale} a month covers any dose, so moving up costs nothing extra. If you haven't ordered within a month, we'll prepare the next month at the next dose up and contact you to confirm before it ships. Shipping is ${PLAN.shipPerMonth} per month.</>
           : <>Save ${(glp.was - glp.sale) * PLAN.months} with the {PLAN.months}-Month Plan.</>}
       </p>
     </div>
@@ -1442,7 +1440,7 @@ const PortalCatalog = ({ productOptions, selectedLabels = [], onSelect, inventor
             planNote: (() => {
               const g = window.pfbGlpSaleInfo && window.pfbGlpSaleInfo(v.parsed.fullLabel);
               const P = window.PFB_GLP_PLAN;
-              return g && P ? `Per month on the ${P.name} (${P.months} months prepaid, one month ships at a time). Month to month: $${g.was.toLocaleString()}.` : '';
+              return g && P ? `Per month on the ${P.name}, whatever dose you order (${P.months} months prepaid, one month ships at a time; moving up a dose costs nothing extra). Month to month: $${g.was.toLocaleString()}.` : '';
             })(),
           };
         });
@@ -1579,6 +1577,8 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
     toastTimer.current = setTimeout(() => setToast(''), 2200);
   };
   const [notes, setNotes] = React.useState('');
+  // GLP 3-Month Plan: the client confirms they understand how months 2–3 work.
+  const [planAck, setPlanAck] = React.useState(false);
   // Shipping fields — required at checkout. Prefill from the user's profile
   // when we have it, but always let the client confirm/correct.
   const [shippingAddress, setShippingAddress] = React.useState('');
@@ -2048,6 +2048,8 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
     else if (digitCount < 10) errs.phone = 'Please enter a valid 10-digit phone number.';
     if (!paymentMethod) errs.payment = 'Please choose a payment method.';
     if (!shippingMethod) errs.shipping = 'Please choose a shipping method.';
+    if (cart.some(it => window.pfbGlpPlanInfo && window.pfbGlpPlanInfo(it.label)) && !planAck)
+      errs.planAck = 'Please confirm you understand how the 3-Month Plan works.';
     else if (shippingMethod === 'Pickup San Jose' && !pickupSJDateChoice) errs.shipping = 'Please choose a San Jose pickup day.';
     else if (shippingMethod === 'Pickup Morgan Hill' && !pickupMHDateChoice) errs.shipping = 'Please choose a Morgan Hill pickup day.';
     else if (shippingMethod === 'Pickup Mountain View' && !pickupMVDateChoice) errs.shipping = 'Please choose a Mountain View pickup day.';
@@ -2273,13 +2275,15 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
           const planLines = snap.cart.map(it => window.pfbGlpPlanInfo && window.pfbGlpPlanInfo(it.label) && { plan: window.pfbGlpPlanInfo(it.label), qty: it.qty }).filter(Boolean);
           for (let n = 2; planLines.length && n <= PLAN.months; n++) {
             const ref = `${snap.reference}-M${n}`;
-            const shipOn = window.pfbGlpShipDate(n).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+            // A prepaid credit: the client orders it from the portal (at
+            // least 2 weeks after the previous month), or it's generated
+            // automatically after a month — see backend/routes/plan.js.
             const details = {
               client_id: user.id,
-              notes: `${PLAN.months}-MONTH PLAN month ${n} of ${PLAN.months}: prepaid with order ${snap.reference}. Ship on or after ${shipOn}.`,
+              notes: `${PLAN.months}-MONTH PLAN month ${n} of ${PLAN.months}: prepaid with order ${snap.reference}. Not ordered yet — the client orders it from the portal.`,
               status: 'scheduled',
               payment_method:   snap.paymentMethodLabel,
-              shipping_method:  `${snap.planShipMethod} — Plan month ${n} of ${PLAN.months}, ships ${shipOn}`,
+              shipping_method:  `${snap.planShipMethod} — Plan month ${n} of ${PLAN.months}`,
               shipping_address: snap.shippingAddress,
               shipping_cost:    snap.planShipEach || 0,
               tax_amount:       planLaterTax(snap),
@@ -2443,7 +2447,7 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
       window.pfbRememberOrder && window.pfbRememberOrder({ reference, total: amountDue, methodId: paymentMethod });
     }
 
-    setCart([]); kitOptedOutRef.current.clear(); setNotes(''); setPaymentMethod(''); setShippingMethod(''); setCouponCode(''); setPickupSJDateChoice(''); setPickupMHDateChoice(''); setPickupMVDateChoice('');
+    setCart([]); kitOptedOutRef.current.clear(); setNotes(''); setPlanAck(false); setPaymentMethod(''); setShippingMethod(''); setCouponCode(''); setPickupSJDateChoice(''); setPickupMHDateChoice(''); setPickupMVDateChoice('');
     setSubmitting(false);
     setSuccess(true);
     setFlagged(false);
@@ -3538,6 +3542,24 @@ const OrderForm = ({ userData, onOrderPlaced, cartKey }) => {
               {fieldErrors.stock && (
                 <p style={{ fontSize: 13, color: '#ff8a8a', marginTop: -8 }}>{fieldErrors.stock}</p>
               )}
+              {cartHasPlan && (
+                <div style={{ padding: '14px 16px', borderRadius: 12, background: 'rgba(41,151,255,0.08)',
+                  border: '1px solid ' + (fieldErrors.planAck ? 'rgba(255,107,107,0.6)' : 'rgba(41,151,255,0.35)') }}>
+                  <div style={{ fontSize: 14, fontWeight: 600, color: '#f5f5f7', marginBottom: 8 }}>How your 3-Month Plan works</div>
+                  <ul style={{ margin: '0 0 12px', paddingLeft: 18, fontSize: 13, color: 'rgba(255,255,255,0.75)', lineHeight: 1.6 }}>
+                    <li>Today you pay for all 3 months. Month 1 ships now.</li>
+                    <li>Order months 2 and 3 from your portal: no payment needed. Each can be ordered at least 2 weeks after the one before.</li>
+                    <li>Each time, you'll see the vial you ordered last and choose to stay on that dose or move up to the next. The plan price covers any dose, so moving up costs nothing extra.</li>
+                    <li>We'll email you when your next month is ready to order. <strong style={{ color: '#f5f5f7' }}>If you haven't ordered within a month of your last order, we'll prepare it at the next dose up</strong> and contact you to confirm before it ships.</li>
+                  </ul>
+                  <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer' }}>
+                    <input type="checkbox" checked={planAck} onChange={e => setPlanAck(e.target.checked)}
+                      style={{ width: 18, height: 18, marginTop: 1, accentColor: '#2997ff', flexShrink: 0 }} />
+                    <span style={{ fontSize: 13, color: '#f5f5f7', lineHeight: 1.5 }}>I understand how the 3-Month Plan works.</span>
+                  </label>
+                  {fieldErrors.planAck && <p style={{ fontSize: 12.5, color: '#ff8a8a', marginTop: 6 }}>{fieldErrors.planAck}</p>}
+                </div>
+              )}
               <button type="submit" className="btn-blue" disabled={submitting}
                 style={{ alignSelf: 'flex-start', padding: '13px 32px', fontSize: 15, opacity: submitting ? 0.6 : 1 }}>
                 {submitting ? 'Placing order…' : `Place order (${cart.reduce((s, c) => s + c.qty, 0)} ${cart.reduce((s, c) => s + c.qty, 0) === 1 ? 'item' : 'items'})`}
@@ -4457,7 +4479,7 @@ const Portal = ({ userId, onLogout }) => {
   }, [userData?.id]);
 
   // Map notification kind → tab id
-  const NOTIF_TAB = { workout_updated: 'workout', nutrition_updated: 'nutrition' };
+  const NOTIF_TAB = { workout_updated: 'workout', nutrition_updated: 'nutrition', plan_reminder: 'order' };
 
   // Load unread notifications
   const loadNotifications = React.useCallback(async () => {
@@ -4579,10 +4601,8 @@ const Portal = ({ userId, onLogout }) => {
             if (s === 'shipped') return 'In Transit';
             if (s === 'completed' || s === 'delivered') return 'Delivered';
             if (s === 'cancelled') return 'Cancelled';
-            if (s === 'scheduled') {
-              const d = /Ship on or after ([A-Za-z]{3} \d{1,2})/.exec(o.notes || '');
-              return d ? `Prepaid · ships ${d[1]}` : 'Prepaid';
-            }
+            if (s === 'scheduled') return 'Prepaid · not ordered yet';
+            if (s === 'needs confirmation') return 'Prepaid · confirming with you';
             return 'Prepaid · processing';
           }
           if (s === 'shipped') return 'In Transit';
@@ -4942,6 +4962,7 @@ const Portal = ({ userId, onLogout }) => {
           <window.RecentOrderPay sb={sb} rawOrders={rawOrders} methods={payMethods} hideJustPlaced={activeTab === 'order'} />
         )}
         {activeTab === 'hormone'   && (window.HormoneProgram ? <window.HormoneProgram sb={sb} userData={userData} onGoTab={switchTab} /> : <EmptyState title="Hormone Program" message="Loading…" />)}
+        {window.PlanCredits && activeTab === 'order' && portalType !== 'hormone' && <window.PlanCredits />}
         {activeTab === 'order' && portalType !== 'hormone' && <OrderForm userData={userData} onOrderPlaced={addOrder} cartKey={cartKey} />}
         {activeTab !== 'order' && portalType !== 'hormone' && cartSummary.count > 0 && (
           <CartBar count={cartSummary.count} total={cartSummary.total} label="View cart"

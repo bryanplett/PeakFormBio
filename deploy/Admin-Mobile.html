@@ -437,6 +437,7 @@ select.field-input option { background: #1a1a1c; color: var(--ink); }
   const STATUS_COLORS = {
     pending:   { bg: 'rgba(255,159,10,0.16)', fg: '#ff9f0a' },
     scheduled: { bg: 'rgba(41,151,255,0.10)', fg: '#64d2ff' },
+    'needs confirmation': { bg: 'rgba(255,69,58,0.16)', fg: '#ff6961' },
     'Sent Kaia':    { bg: 'rgba(100,210,255,0.16)', fg: '#64d2ff' },
     'Sent Victor':  { bg: 'rgba(100,210,255,0.16)', fg: '#64d2ff' },
     'Sent Melissa': { bg: 'rgba(100,210,255,0.16)', fg: '#64d2ff' },
@@ -452,7 +453,7 @@ select.field-input option { background: #1a1a1c; color: var(--ink); }
     unpaid:    { bg: 'rgba(255,159,10,0.16)', fg: '#ff9f0a' },
   };
 
-  const FULFILLMENT_OPTIONS = ['scheduled', 'pending', 'Sent Kaia', 'Sent Victor', 'Sent Melissa', 'Sent Christi', 'Sent Bryan', 'shipped', 'delivered', 'completed', 'cancelled'];
+  const FULFILLMENT_OPTIONS = ['scheduled', 'needs confirmation', 'pending', 'Sent Kaia', 'Sent Victor', 'Sent Melissa', 'Sent Christi', 'Sent Bryan', 'shipped', 'delivered', 'completed', 'cancelled'];
   const PAYMENT_OPTIONS     = ['unpaid', 'reported', 'invoiced', 'paid'];
 
   function readStatuses(o) {
@@ -644,7 +645,7 @@ select.field-input option { background: #1a1a1c; color: var(--ink); }
 <script src="accessory-kits.js?v=2"></script>
 <script src="fulfillment-rules.js?v=1"></script>
 <script type="text/babel" src="fulfillment-assign.jsx?v=7"></script>
-<script type="text/babel" src="fulfillment-tally.jsx?v=2"></script>
+<script type="text/babel" src="fulfillment-tally.jsx?v=3"></script>
 <script src="peptide-specs.js?v=5"></script>
 <script type="text/babel" src="spec-card.jsx?v=3"></script>
 <script src="product-photos.js?v=3"></script>
