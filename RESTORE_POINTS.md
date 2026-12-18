@@ -6,6 +6,7 @@ Newest first. To roll back, ask Claude: "revert live to restore point <commit>".
 
 | Date pushed live | Commit | What it is |
 |---|---|---|
+| 2026-12-18 | 4ec1b1a | 3-Month Plan reorders: 2-week gap, dose choice, reminders, auto-orders held for confirmation, admin Cancel plan (revert to f1ad7d7 to undo) |
 | 2026-12-18 (plan prepaid) | `9e028d7` | 3-Month Plan months 2–3 show as Prepaid / paid with the plan order, in Admin and for customers; their payment status follows month 1 automatically. Revert to `0455414` to undo. |
 | 2026-12-18 (stock fix) | `b9bf002` | Stock now goes down when a client places an order and back up when an order is cancelled (backend fix; needs the backend rebuilt). Revert to `b5eec60` to undo. |
 | 2026-12-18 | `49aa498` | GLP 3-Month Plan: reduced GLP price only when 3 months are prepaid (one vial + kit ships per month, $8 shipping per shipment, no coupons); month to month at full price; months 2–3 saved as "scheduled" orders. Revert to `6a95370` to undo; plan orders already placed keep their scheduled months. |
